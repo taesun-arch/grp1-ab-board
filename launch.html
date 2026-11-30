@@ -51,7 +51,7 @@ th,td{padding:5px 8px;border-bottom:1px solid var(--line-soft);text-align:right;
 th{color:var(--ink-3);font-weight:500;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left;white-space:normal;min-width:120px}
 tr.me td{font-weight:600;background:color-mix(in srgb,var(--gc,var(--accent)) 10%,var(--card))}
-tr.dim td{color:var(--ink-3);opacity:.7}
+tr.dim td,td.dim{color:var(--ink-3);opacity:.7}
 td.na{color:var(--ink-3)}
 .tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2);margin-left:4px;vertical-align:1px;white-space:nowrap}
 svg{display:block;width:100%;height:auto;max-height:260px} svg text{font-family:var(--mono);font-size:10px;fill:var(--ink-3)}
@@ -100,10 +100,11 @@ details.defs summary,details.more summary{cursor:pointer;font-weight:600;color:v
     <div id="body">
       <section id="s1"><h2 data-no="Ⅰ">요약 · 다른 게임 비교 <span class="muted">같은 OS · 같은 시점 · 같은 표본 규칙</span></h2><div id="b1"></div></section>
       <section id="s2"><h2 data-no="Ⅱ">리텐션 · 진행 <span class="muted">레벨 지표 = 설치 후 n일 관측 창</span></h2><div id="b2"></div></section>
-      <section id="s3"><h2 data-no="Ⅲ">매출</h2><div id="b3"></div></section>
-      <section id="s4"><h2 data-no="Ⅳ">소재 <span class="muted">AppsFlyer 광고(Ad) · 매출은 유료만</span></h2><div id="b4"></div></section>
-      <section id="s5"><h2 data-no="Ⅴ">국가 · 권역 <span class="muted">광고비 = Master 국가별 · 매출은 유료만</span></h2><div id="b5"></div></section>
-      <section id="s6"><h2 data-no="Ⅵ">해석 · 의견 <span class="muted">Claude 무인 작성 — 읽고 수정 요청하면 고친다</span></h2><div id="b6"></div></section>
+      <section id="sp" hidden><h2 data-no="Ⅲ">기간 전체 <span class="muted">마감일까지 설치 전원 · Dk 열 = 설치일 ~마감−k · 매출은 유료만 — 관측 창과 코호트가 달라 이어 읽지 않는다</span></h2><div id="bp"></div></section>
+      <section id="s3"><h2 data-no="Ⅳ">매출</h2><div id="b3"></div></section>
+      <section id="s4"><h2 data-no="Ⅴ">소재 <span class="muted">AppsFlyer 광고(Ad) · 매출은 유료만</span></h2><div id="b4"></div></section>
+      <section id="s5"><h2 data-no="Ⅵ">국가 · 권역 <span class="muted">광고비 = Master 국가별 · 매출은 유료만</span></h2><div id="b5"></div></section>
+      <section id="s6"><h2 data-no="Ⅶ"><span id="s6t">해석 · 의견</span> <span class="muted">Claude 무인 작성 — 읽고 수정 요청하면 고친다</span></h2><div id="b6"></div></section>
     </div>
     <details class="defs"><summary>정의 · 한계</summary><ul id="defs"></ul></details>
   </div>
@@ -164,7 +165,11 @@ function drawFilters() {
   $("filters").querySelectorAll(".nb").forEach(b => b.addEventListener("click", () => { if (!b.disabled) { st.n = +b.dataset.n; render(); } }));
   $("filters").querySelectorAll(".osb").forEach(b => b.addEventListener("click", () => { st.plat = b.dataset.p; pickN(); render(); }));
 }
-function pickN() { if (!rep(st.plat, st.n)) st.n = NS.find(n => rep(st.plat, n)) || st.n; }
+// 처음 열 때 = 가장 최근(가장 큰 n) 보고서(11-30 — D1 이 먼저 떠서 D3·D7 이 안 보였다). OS 를 바꿨을 때는 보던 시점이 그 OS 에 없을 때만 가장 최근으로
+const latestN = plat => NS.slice().reverse().find(n => rep(plat, n));
+function pickN() { if (!rep(st.plat, st.n)) st.n = latestN(st.plat) || st.n; }
+const ROMAN = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ"];
+function renumber() { [...$("body").querySelectorAll(":scope > section")].filter(s => !s.hidden).forEach((s, i) => { s.querySelector("h2").dataset.no = ROMAN[i] || ""; }); }
 
 function render() {
   drawFilters();
@@ -190,7 +195,9 @@ function render() {
   $("head").innerHTML = `${esc(G.name)} · D${n} · 마케팅 ${S.mday}일차 작성 · 마감 ${esc(S.T)} · 관측 창 유료 ${fmt.n(S.base.n)}명`
     + `<span class="sub">${OSN[S.plat] || S.plat} · 첫 유료 설치 ${esc(S.S)} · 관측 창 = 설치일 ${esc(S.base.days[0])}~${esc(S.base.days[S.base.days.length - 1])} 유저를 각자 설치 후 ${n}일까지 · 생성 ${esc(S.created_at)} · ${src}</span>`
     + warn.map(w => `<div class="notice warn" style="margin-top:8px">${esc(w)}</div>`).join("");
-  renderS1(R); renderS2(S); renderS3(S); renderS4(S); renderS5(S); renderS6(R);
+  renderS1(R); renderS2(S); renderSP(S); renderS3(S); renderS4(S); renderS5(S); renderS6(R);
+  $("s6t").textContent = S.period ? "해석 · 의견 · 향후 계획" : "해석 · 의견";
+  renumber();
 }
 
 function sumCells(s, n) {
@@ -249,6 +256,51 @@ function renderS2(S) {
     + card(`D0 최고 레벨별 D1 잔존 <span class="muted">설치일 ~마감−1 설치자</span>`, table(null, ["D0 최고 클리어", "설치", "D1 잔존"], d0));
 }
 
+// 기간 전체(설계 2026-11-30, D3·D7 만) — 마감일까지 설치 전원의 권역·국가·소재 + 설치 후 1일 창 레벨 이탈(첫 코호트 vs 뒤 코호트)
+const TOP_CC = 15;
+function renderSP(S) {
+  const P = S.period;
+  $("sp").hidden = !P;
+  if (!P) { $("bp").innerHTML = ""; return; }
+  const ks = P.ks || [], d0 = P.days[0], d9 = P.days[P.days.length - 1];
+  const cohTxt = ks.map(k => { const c = P.cohorts[String(k)]; return `D${k} 열 = 설치일 ${esc(c.from)}~${esc(c.to)} · ${fmt.n(c.n)}명`; }).join(" · ");
+  const head = first => [first, "설치", "광고비", "CPI", ...ks.flatMap(k => [`D${k} 잔존`, `D${k} ROAS(유료만)`])];
+  // Dk 열 칸은 그 열의 분모(Dk 가 끝난 설치)가 작으면 흐리게 — 묶음 설치가 많아도 Dk 분모는 작을 수 있다(리뷰 11-30)
+  // costOk = false 면 광고비·CPI·ROAS 를 가린다(국가별 광고비가 빠진 날이 있을 때 — 국가·권역만, 소재 광고비는 다른 출처)
+  const row = (x, nameKey, costOk) => `<tr${x.n < CELL_MIN ? ' class="dim"' : ""}><td>${esc(x[nameKey])}</td><td>${fmt.n(x.n)}</td><td>${costOk ? fmt.usd(x.cost) : "–"}</td><td>${costOk ? fmt.usd(x.n ? x.cost / x.n : null) : "–"}</td>`
+    + ks.map(k => { const r = x.ret[String(k)], sm = !r || r[1] < CELL_MIN ? ' class="dim"' : "";
+      return `<td${sm}>${prn(r)}</td><td${sm}>${costOk ? pr(x.roas_paid[String(k)]) : "–"}</td>`; }).join("") + `</tr>`;
+  const grpTable = (list, nameKey, first, costOk) => {
+    const top = list.slice(0, TOP_CC), rest = list.slice(TOP_CC);
+    return table(null, head(first), top.map(x => row(x, nameKey, costOk)))
+      + (rest.length ? `<details class="more"><summary>나머지 ${rest.length}개 (광고비 순)</summary>${table(null, head(first), rest.map(x => row(x, nameKey, costOk)))}</details>` : "");
+  };
+  const gm = S.geo_missing_days || [], geoOk = !gm.length;
+  const geoFoot = geoOk ? "" : `국가별 광고비가 빠진 설치일 ${esc(gm.join(", "))} — 국가·권역의 광고비·CPI·ROAS 를 가렸다(설치·잔존은 그대로).`;
+  const B = P.levels_d1.base, A = P.levels_d1.after, start = S.entry_signal === "start";
+  const nextLbl = start ? "시작" : (S.entry_signal === "fail" ? "진입" : "클리어");
+  const sr = x => x && x.cleared ? fmt.p(1 - x.entered_next / x.cleared) + ` <span class="muted">(${fmt.n(x.cleared - x.entered_next)}/${fmt.n(x.cleared)})</span>` : "–";
+  const nc = x => x && x.started ? fmt.p(x.start_noclear / x.started) + ` <span class="muted">(${fmt.n(x.start_noclear)}/${fmt.n(x.started)})</span>` : "–";
+  const lvRows = B.stops.map((b, i) => [b, A.stops[i]]).filter(([b, a]) => b.cleared || a.cleared || (b.started || 0) || (a.started || 0))
+    .map(([b, a]) => `<tr><td>L${b.lv}</td><td${b.cleared < CELL_MIN ? ' class="dim"' : ""}>${sr(b)}</td><td${a.cleared < CELL_MIN ? ' class="dim"' : ""}>${sr(a)}</td>`
+      + (start ? `<td>${nc(b)}</td><td>${nc(a)}</td>` : "") + `</tr>`);
+  const marks = Object.keys(B.reach).map(Number).sort((a, b) => a - b);
+  const reachRows = [["첫 코호트", B], ["뒤 코호트", A]].map(([lbl, X]) => `<tr><td>${lbl} <span class="muted">설치일 ${X.days.length ? `${esc(X.days[0])}~${esc(X.days[X.days.length - 1])}` : "없음"} · ${fmt.n(X.n)}명</span></td>`
+    + marks.map(N => `<td>${prn(X.reach[String(N)])}</td>`).join("") + `</tr>`);
+  $("bp").innerHTML = `<div class="tiles">` + tile("기간 설치", fmt.n(P.n), `설치일 ${esc(d0)}~${esc(d9)}`) + tile("기간 광고비", fmt.usd(P.cost)) + tile("기간 CPI", fmt.usd(P.cpi))
+    + tile("관측 창 밖 설치", fmt.n(P.n - S.base.n), `관측 창 ${fmt.n(S.base.n)}명 외`) + `</div>`
+    + `<div class="foot" style="margin:6px 0 10px">${cohTxt}${P.next ? ` · 다음 보고서 D${P.next.n} 마감 ${esc(P.next.T)}` : ""}</div>`
+    // 권역·국가는 열이 많아(D3 보고서 6열, D7 보고서 8열) 두 칸으로 나누면 1280 폭에서도 D3 열이 잘린다 — 전체 폭(11-30 화면 확인)
+    + card(`권역 <span class="muted">Tier1 = UK·CA·AU·DE·FR·NL</span>`, grpTable(P.regions, "r", "권역", geoOk), geoFoot)
+    + card(`국가 <span class="muted">광고비 순 · 설치(또는 Dk 분모) ${CELL_MIN}명 미만 흐리게</span>`, grpTable(P.countries, "cc", "국가", geoOk), geoFoot)
+    + card(`소재 <span class="muted">광고비 순 · 설치(또는 Dk 분모) ${CELL_MIN}명 미만 흐리게</span>`, grpTable(P.creatives, "a", "소재", true))
+    + card(`설치 후 1일 도달 <span class="muted">첫 코호트 = 관측 창 설치일(D1 보고서와 같은 코호트) · 뒤 코호트 = 그 뒤 ~마감−1 설치일</span>`,
+      table(null, ["코호트", ...marks.map(N => `L${N}+`)], reachRows))
+    + card(`레벨 사이 이탈 — 첫 코호트 vs 뒤 코호트 <span class="muted">설치 후 1일 창 · 정지율 = L 클리어 후 다음 레벨 ${nextLbl} 없음</span>`,
+      table(null, ["레벨", "첫 코호트 정지율", "뒤 코호트 정지율", ...(start ? ["첫 코호트 시작 후 미클리어", "뒤 코호트 시작 후 미클리어"] : [])], lvRows),
+      `클리어 ${CELL_MIN}명 미만 칸은 흐리게. 첫 코호트에서 의심한 레벨이 뒤 코호트에서도 나오는지 보는 표다.`);
+}
+
 function renderS3(S) {
   const n = S.n;
   const rows = S.by_day.map(x => `<tr><td>${esc(x.d)}</td><td>${fmt.n(x.n)}</td><td>${fmt.usd(x.cost)}</td><td>${fmt.usd(x.n ? x.cost / x.n : null)}</td>`
@@ -262,9 +314,10 @@ function renderS3(S) {
       table(null, ["최고 클리어", "유저", "유저 비중", "매출", "매출 비중", "1인당"], lv), `상위 10명 비중 ${fmt.p(S.summary.top10_share)} — 초반 광고 매출은 몇 명이 좌우한다.`);
 }
 
-function grpRows(list, nameKey, n) {
-  return list.map(x => `<tr${x.n < CELL_MIN ? ' class="dim"' : ""}><td>${esc(x[nameKey])}</td><td>${fmt.n(x.n)}</td><td>${fmt.usd(x.cost)}</td><td>${fmt.usd(x.n ? x.cost / x.n : null)}</td>`
-    + `<td>${x.cost ? fmt.p(x.rev1 / x.cost) : "–"}</td>${n > 1 ? `<td>${x.cost ? fmt.p(x.revn / x.cost) : "–"}</td>` : ""}`
+function grpRows(list, nameKey, n, costOk = true) {
+  const c = v => costOk ? v : "–";
+  return list.map(x => `<tr${x.n < CELL_MIN ? ' class="dim"' : ""}><td>${esc(x[nameKey])}</td><td>${fmt.n(x.n)}</td><td>${c(fmt.usd(x.cost))}</td><td>${c(fmt.usd(x.n ? x.cost / x.n : null))}</td>`
+    + `<td>${c(x.cost ? fmt.p(x.rev1 / x.cost) : "–")}</td>${n > 1 ? `<td>${c(x.cost ? fmt.p(x.revn / x.cost) : "–")}</td>` : ""}`
     + `<td>${x.n ? fmt.p(x.ret1 / x.n) : "–"}</td>${n > 1 ? `<td>${x.n ? fmt.p(x.retn / x.n) : "–"}</td>` : ""}`
     + (nameKey === "a" ? `<td>${x.lv0_med == null ? "–" : x.lv0_med}</td>` : "") + `</tr>`);
 }
@@ -273,8 +326,11 @@ function renderS4(S) {
   $("b4").innerHTML = S.creatives.length ? card(`소재별 <span class="muted">광고비 순 · 설치 ${CELL_MIN}명 미만 흐리게</span>`, table(null, grpHead("소재", S.n, true), grpRows(S.creatives, "a", S.n))) : empty("소재 데이터 없음");
 }
 function renderS5(S) {
-  $("b5").innerHTML = `<div class="grid2">` + card(`권역 <span class="muted">Tier1 = UK·CA·AU·DE·FR·NL</span>`, table(null, grpHead("권역", S.n, false), grpRows(S.regions, "r", S.n)))
-    + card(`국가 <span class="muted">광고비 순</span>`, table(null, grpHead("국가", S.n, false), grpRows(S.countries, "cc", S.n))) + `</div>`;
+  // 관측 창 설치일 중 국가별 광고비가 빠진 날이 있으면 광고비·CPI·ROAS 를 가린다(cw 11-27~29 = $0, 리뷰 11-30)
+  const days = new Set(S.base.days), gm = (S.geo_missing_days || []).filter(d => days.has(d)), ok = !gm.length;
+  const foot = ok ? "" : `국가별 광고비가 빠진 설치일 ${esc(gm.join(", "))} — 광고비·CPI·ROAS 를 가렸다(설치·잔존은 그대로).`;
+  $("b5").innerHTML = `<div class="grid2">` + card(`권역 <span class="muted">Tier1 = UK·CA·AU·DE·FR·NL</span>`, table(null, grpHead("권역", S.n, false), grpRows(S.regions, "r", S.n, ok)), foot)
+    + card(`국가 <span class="muted">광고비 순</span>`, table(null, grpHead("국가", S.n, false), grpRows(S.countries, "cc", S.n, ok)), foot) + `</div>`;
 }
 
 function renderS6(R) {
@@ -297,7 +353,7 @@ function useGame(key, remember) {
   KEY = key; G = D.games[key];
   const plats = G.plats.length ? G.plats : Object.keys(G.reports);
   st.plat = plats.includes(Q.get("os")) ? Q.get("os") : (plats.find(p => G.reports[p]) || plats[0]);
-  const qn = +Q.get("n"); st.n = NS.includes(qn) && rep(st.plat, qn) ? qn : (NS.find(n => rep(st.plat, n)) || 1);
+  const qn = +Q.get("n"); st.n = NS.includes(qn) && rep(st.plat, qn) ? qn : (latestN(st.plat) || 1);
   if (remember) GX.rememberGame(key);
   GX.hero($("hero"), key, G.name);
   $("games").querySelectorAll(".gx-game").forEach(b => b.setAttribute("aria-selected", b.dataset.g === key));
@@ -306,6 +362,7 @@ function useGame(key, remember) {
     "표본 하한 200 — Dn 보고서는 설치일 S(첫 유료 설치일)~T−n 의 유료 설치 합이 처음 200명 이상이 되는 날 T 를 마감으로 만든다. 모자라면 기다리고, 출시 후 45일이 지나도 안 모이면 만들지 않는다.",
     "관측 창 — 레벨·도달·정지·레벨 구간별 매출·소재·국가·요약의 설치·광고비·CPI 는 설치일 S..T−n 유저를 각자 설치 후 n일까지로 끊어 센다(오래 지켜본 유저가 섞여 게임 간 비교가 깨지지 않게).",
     "잔존 Dk = 설치일 S..T−k 유저 중 k일째 인앱 이벤트가 있는 유저(UA 보드와 같은 정의, 광고 유저). 재설치로 새로 생긴 AppsFlyer ID 는 원래 설치 유저로 합쳐 센다.",
+    "기간 전체(D3·D7 보고서) — 관측 창과 따로, 마감일까지 설치 전원(설치일 S..T)을 권역·국가·소재로 나눈다. Dk 잔존·ROAS 열은 Dk 가 끝난 설치일(S..T−k)만이라 k 마다 인원이 다르다. 매출은 유료만. 레벨 이탈은 첫 코호트(관측 창 설치일)와 뒤 코호트(그 뒤 ~T−1 설치일)를 같은 설치 후 1일 창으로 비교한다. 해석의 '향후 계획' 은 방향과 확인 기준만 쓰고 예산 금액은 쓰지 않는다.",
     "ROAS 기본 = 오가닉 포함(그 설치일 유저 전체의 광고 매출 + IAP 순매출 ÷ 광고비, UA 보드와 같은 계산). 유료만 = 논오가닉 유저 매출만(KR 제외) — 마케팅팀 문서는 유료만이라 숫자가 다를 수 있다. 소재·국가는 유료만(오가닉을 나눌 수 없다).",
     "매출 출처 — 보고서 머리 줄에 적는다. AF Cohort API(완료된 날만)는 원시보다 하루 빨리 온다(11-19 pc D0 529건 $99.46 = 원시와 같음): ROAS·설치일별·소재·국가 매출을 여기서 받고, IAP 는 우리처럼 순매출(× 0.7)로 맞춘다. 레벨 구간별 매출·상위 10명 비중은 유저 단위라 원시 — 마감일까지 원시 매출이 안 왔으면 그만큼 빠진 값이다. 소급 계산 행(지난 출시)은 원시.",
     "숫자는 그 시점에 고정 — 나중에 원시가 늦게 들어와도 바뀌지 않는다. 버그로 다시 만들면 머리 줄에 '재산출' 과 사유가 붙는다.",
