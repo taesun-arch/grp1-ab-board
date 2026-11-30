@@ -100,6 +100,7 @@ details.defs li{margin:4px 0}
     <div class="note" id="dropnote" hidden></div>
     <div class="note" id="orgnote" hidden></div>
     <div class="note" id="costnote" hidden></div>
+    <div class="note" id="retnote" hidden></div>
 
     <h2 class="gx-h2">캠페인 · 광고별 ROAS <small>설치 후 k일째까지 누적 매출 ÷ 광고비</small></h2>
     <div class="seg" id="roasMode"><button type="button" data-m="camp" class="on">캠페인 → 광고</button><button type="button" data-m="ad">광고 → 캠페인</button></div>
@@ -337,6 +338,9 @@ function useGame(key) {
   if (Q.get("to")) st.to = Q.get("to") > HI ? HI : Q.get("to");
   GX.rememberGame(key);
   GX.hero($("hero"), key, M.game);
+  // 잔존 정의 차이(meta.ret_note, 2026-11-30 Bakery Rush — 접속 이벤트를 보내지 않는 게임) — 있으면 타일 아래 한 줄
+  $("retnote").hidden = !M.ret_note;
+  if (M.ret_note) $("retnote").innerHTML = `<b>잔존 정의가 다르다</b> — ${esc(M.ret_note)}`;
   $("hdoc").textContent = `${PLATS.map(p => OSN[p] || p).join(" · ")} · ${M.media.join(" · ")} · 설치일 ${LO} ~ ${HI} · 게임 이벤트 관측 끝 ${M.obs_ev} · 매출 관측 끝 ${M.obs_rev || "없음"}`;
   $("defs").innerHTML = [
     "기간(설치일) = 위 칩. 모든 표·타일이 그 설치일 범위의 코호트만 합산한다(일반 보드의 코호트 카드와 같은 방식).",

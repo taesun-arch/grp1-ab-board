@@ -88,6 +88,12 @@ a.t:hover{transform:translateY(-2px);border-color:var(--line)}
 .row:hover .go2{background:var(--c);color:#12131a}
 .notice{margin-top:22px;padding:12px 16px;background:var(--card);border:1px solid var(--line-soft);border-radius:14px;color:var(--ink-3);font-size:12.5px}
 .notice b{color:var(--ink-2)}
+/* 보드에 없는 앱 경고(ua.watch → 요약 unlisted, 2026-11-30) — 광고비가 나가는데 UA 보드에 없는 grp1 앱. 실패면 흐린 한 줄 */
+.watch{margin:0 0 16px;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--crit) 55%,var(--line));
+  background:color-mix(in srgb,var(--crit) 10%,var(--card));font-size:13px}
+.watch>b{display:block;margin-bottom:4px;color:var(--crit)}
+.watch ul{margin:4px 0 0;padding-left:18px} .watch li{margin:2px 0} .watch .s{display:block;margin-top:6px}
+.watch.dim{border-color:var(--line-soft);background:var(--card);color:var(--ink-3);font-size:12px}
 @media (max-width:1100px){
   .bento{grid-template-columns:repeat(6,minmax(0,1fr))} .hero,.side,.over,.board,.lockt{grid-column:span 6} .g{grid-column:span 3}
   .row{grid-template-columns:1fr 1fr 1fr} .row .spark,.row .go2{display:none} .who{grid-column:1 / -1}
@@ -110,6 +116,7 @@ a.t:hover{transform:translateY(-2px);border-color:var(--line)}
     <h1>GRP1 대시보드</h1><span class="when" id="when"></span>
     <div class="view" role="group" aria-label="보기"><button type="button" data-v="bento" aria-pressed="true">벤토</button><button type="button" data-v="brief" aria-pressed="false">브리핑</button></div>
   </div>
+  <div id="watch" class="watch" hidden></div>
   <div id="bento"></div>
   <div id="brief" hidden></div>
   <div class="notice"><b>보드끼리 숫자를 대조하지 마세요.</b> 일반 지표는 계측 빌드 유저 전체·잔존 = <span style="font-family:var(--mono)">af_login</span>, UA 는 광고로 들어온 설치만·잔존 = 그날 인앱 이벤트 1건 이상. AppsFlyer 대시보드와도 절대값을 대조하지 않습니다(집계 기준·매출 도착 시점이 다름).</div>
@@ -152,9 +159,26 @@ function setView(v) {
 }
 document.querySelectorAll('.view button').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
 
+// 보드에 없는 앱 경고 — 요약 unlisted(ua.watch). 경고가 있으면 맨 위 빨간 띠, 점검 실패면 흐린 한 줄, 둘 다 아니면 숨김
+function watchBox(U) {
+  const el = $('watch'); el.hidden = true; el.className = 'watch';
+  if (!U) return;
+  if (!U.ok) { el.className = 'watch dim'; el.textContent = `보드에 없는 앱 점검 실패(${U.checked_at || ''}) — ${U.error || ''}`; el.hidden = false; return; }
+  const A = U.alerts || [];
+  if (!A.length) return;
+  const os = p => p === 'ios' ? 'iOS' : p === 'android' ? 'Android' : (p || '');
+  const first = r => r.first_paid ? (r.first_before ? `${md(r.first_paid)} 이전부터` : `${md(r.first_paid)}부터`) : '첫 날짜 미확인';
+  el.innerHTML = `<b>⚠ 광고비가 나가는데 UA 보드에 없는 앱 ${A.length}개</b>`
+    + `<ul>${A.map(r => `<li><b>${esc(r.name)}</b> (${os(r.platform)}) — 최근 7일 광고비 ${usd(r.cost)} · 유료 설치 ${num(r.paid)} · 유료 ${first(r)}`
+      + (r.cost_total != null ? ` · 90일 누적 ${usd(r.cost_total)}` : '') + `</li>`).join('')}</ul>`
+    + `<span class="s">AppsFlyer ${md((U.window || [])[0])}~${md((U.window || [])[1])} (UTC, 오늘 부분 포함) · 점검 ${esc(U.checked_at || '')} · 일부러 뺀 앱이면 ua/config.py WATCH_IGNORE 에 이유와 함께 적으면 이 띠에서 빠집니다.</span>`;
+  el.hidden = false;
+}
+
 function render(S) {
   const G = S.games || {};
-  const order = [...Object.keys(G)].sort((a, b) => ((G[b].ua || {}).cost || 0) - ((G[a].ua || {}).cost || 0) || ['cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf'].indexOf(a) - ['cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf'].indexOf(b));
+  watchBox(S.unlisted);
+  const order = [...Object.keys(G)].sort((a, b) => ((G[b].ua || {}).cost || 0) - ((G[a].ua || {}).cost || 0) || ['cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf', 'br'].indexOf(a) - ['cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf', 'br'].indexOf(b));
   const uaKeys = order.filter(k => G[k].ua), genKeys = order.filter(k => G[k].general);
   const any = (G[uaKeys[0]] || G[genKeys[0]] || {}), last = (any.ua || any.general || {}).last;
   $('when').textContent = `${last || ''} (UTC) 기준 · 갱신 ${S.generated_at || ''}`;
@@ -168,7 +192,8 @@ function render(S) {
   const bn = u => u.basis === 'all' ? '오가닉 포함' : '광고 유저만';
   const ref = (u, k) => u.basis === 'all' && u[k + '_paid'] != null ? ` · 광고 유저만 ${pct(u[k + '_paid'])}` : '';
   // D1 잔존(UA, 광고 유저) 부제 — 설치 수, D1 이 관측된 설치일이 아직 없으면(UA 첫날) 그렇게 쓴다. 옛 요약(r1 없음)도 같은 문구
-  const r1s = (u, pre) => u.r1_n ? pre + num(u.r1_n) + '명' : 'D1 관측 전';
+  // r1_partial = 접속 이벤트가 없어 잔존을 클리어·결제로만 세는 게임(br, 2026-11-30) — 다른 게임과 나란히 비교되지 않게 부제에 밝힌다
+  const r1s = (u, pre) => u.r1_n ? pre + num(u.r1_n) + '명' + (u.r1_partial ? ' · 클리어·결제 기준(낮게 나옴)' : '') : 'D1 관측 전';
   // n 개를 한 줄 최대 max 개로 고르게 — 줄 수 = ceil(n / max), 남는 하나씩은 앞줄부터, 줄마다 12칸을 꽉 채운 폭 목록
   const even = (n, max) => { const rows = Math.ceil(n / max);
     return [].concat(...Array.from({length: rows}, (_, r) => { const c = Math.floor(n / rows) + (r < n % rows ? 1 : 0); return Array(c).fill(12 / c); })); };
