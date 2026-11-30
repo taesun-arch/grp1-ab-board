@@ -99,6 +99,7 @@ details.defs li{margin:4px 0}
     <div class="tiles" id="tiles"></div>
     <div class="note" id="dropnote" hidden></div>
     <div class="note" id="orgnote" hidden></div>
+    <div class="note" id="costnote" hidden></div>
 
     <h2 class="gx-h2">캠페인 · 광고별 ROAS <small>설치 후 k일째까지 누적 매출 ÷ 광고비</small></h2>
     <div class="seg" id="roasMode"><button type="button" data-m="camp" class="on">캠페인 → 광고</button><button type="button" data-m="ad">광고 → 캠페인</button></div>
@@ -265,6 +266,12 @@ function render() {
     const of = M.organic_from || {}, ps = (st.os === "all" ? PLATS : [st.os]).filter(p => p in of && (of[p] == null || st.from < of[p]));
     $("orgnote").hidden = !(hasAll() && ps.length);
     if (hasAll() && ps.length) $("orgnote").innerHTML = `<b>오가닉 원시가 없는 설치일 포함</b> — ${ps.map(p => `${OSN[p] || p} ${of[p] == null ? "전체" : of[p] + " 이전"}`).join(" · ")} 설치일의 '${ALL}' 은 오가닉 매출 없이 ${PAID} 매출로 셌다.`;
+  }
+  // 수동 광고비(meta.manual_cost, ua.manual_cost) — AppsFlyer 광고비가 0 인 날 매체 대시보드 값을 쓴 설치일이 고른 기간에 걸치면 밝힌다
+  {
+    const mc = (M.manual_cost || []).filter(x => x.d >= st.from && x.d <= st.to && (st.os === "all" || x.p === st.os));
+    $("costnote").hidden = !mc.length;
+    if (mc.length) $("costnote").innerHTML = `<b>광고비 일부 = AppLovin 대시보드 값(임시)</b> — 설치일 ${mc[0].d} ~ ${mc[mc.length - 1].d} 광고비 ${usd(mc.reduce((s, x) => s + x.cost, 0))}. AppsFlyer 광고비가 0 으로 들어와(비용 연동 확인 중) 매체 대시보드 내보내기를 넣었다. AppsFlyer 값이 들어오는 날부터는 자동으로 AppsFlyer 값으로 바뀐다.`;
   }
   // 캠페인·광고별 ROAS — 보기 전환
   {
