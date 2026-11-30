@@ -1,1 +1,1 @@
-﻿window.BOARDS = {"general":"11-29 20:11","ua":"11-29 20:12","kpi":"11-29 20:14","payback":"11-29 20:16","launch":"11-29 20:16","experiment":"11-29 20:17"};
+﻿window.BOARDS = {"general":"11-30 09:45","ua":"11-30 09:46","kpi":"11-30 09:48","payback":"11-30 09:50","launch":"11-30 09:51","experiment":"11-30 09:52"};
