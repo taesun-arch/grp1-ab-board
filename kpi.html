@@ -302,17 +302,20 @@ function renderS1() {
     + `</div>`;
   // 국가별 CPI — 광고비 큰 15개국 + 기타
   const GR = geoRows(), byC = new Map();
-  const c7 = shift(M.obs_rev, -7), c1 = shift(M.obs_ev, -1);
+  // ROAS Dk(D0·D1·D7) = 설치 후 k일째까지 매출 관측이 끝난 설치일만 — 분모·분자 모두 그 설치일 것만(uaK 와 같은 규칙). 행 = [d, p, cc, 설치, 광고비, Master 설치, D0·D1·D7 누적 매출, D1 활동]
+  const RK = [[0, 6], [1, 7], [7, 8]].map(([k, i]) => [k, i, shift(M.obs_rev, -k)]), c1 = shift(M.obs_ev, -1);
   for (const r of GR) {
-    const [d, , cc, nn, c, , , , r7, a1] = r; let x = byC.get(cc); if (!x) byC.set(cc, x = {n: 0, cost: 0, n1: 0, a1: 0, c7: 0, r7: 0});
-    x.n += nn; x.cost += c; if (d <= c1) { x.n1 += nn; x.a1 += a1; } if (d <= c7) { x.c7 += c; x.r7 += r7; }
+    const [d, , cc, nn, c, , , , , a1] = r; let x = byC.get(cc); if (!x) byC.set(cc, x = {n: 0, cost: 0, n1: 0, a1: 0, c0: 0, r0: 0, c1: 0, r1: 0, c7: 0, r7: 0});
+    x.n += nn; x.cost += c; if (d <= c1) { x.n1 += nn; x.a1 += a1; }
+    for (const [k, i, cut] of RK) if (d <= cut) { x["c" + k] += c; x["r" + k] += r[i]; }
   }
   const all = [...byC].sort((a, b) => b[1].cost - a[1].cost), top = all.slice(0, 15), rest = all.slice(15);
   const add = (xs) => xs.reduce((a, [, x]) => { for (const k in x) a[k] = (a[k] || 0) + x[k]; return a; }, {});
   const tot = add(all), maxc = top.length ? top[0][1].cost : 0;
-  const crow = (name, x) => [esc(name), fmt.usd(x.cost, 0) + bar(x.cost, maxc), fmt.n(x.n), fmt.usd(ratio(x.cost, x.n)), fmt.p(ratio(x.a1, x.n1)), x.c7 > 0 ? fmt.p(x.r7 / x.c7) : "–", fmt.p(ratio(x.cost, tot.cost))];
+  const croas = (x, k) => x["c" + k] > 0 ? fmt.p(x["r" + k] / x["c" + k]) : "–";
+  const crow = (name, x) => [esc(name), fmt.usd(x.cost, 0) + bar(x.cost, maxc), fmt.n(x.n), fmt.usd(ratio(x.cost, x.n)), fmt.p(ratio(x.a1, x.n1)), croas(x, 0), croas(x, 1), croas(x, 7), fmt.p(ratio(x.cost, tot.cost))];
   const geoT = !CAP.geo ? empty("이 게임은 국가별 광고비(Master geo)를 아직 받지 않았다")
-    : all.length ? table(["국가", "광고비", "설치", "CPI", "D1 활동", `D7 ROAS <span class="muted">${PAID}</span>`, "광고비 비중"],
+    : all.length ? table(["국가", "광고비", "설치", "CPI", "D1 활동", "D0 ROAS", "D1 ROAS", "D7 ROAS", "광고비 비중"],
       [...top.map(([cc, x]) => crow(cc, x)), ...(rest.length ? [crow(`기타 ${rest.length}개국`, add(rest))] : [])], crow("전체", tot))
     : empty("선택한 기간에 국가별 광고비가 없음");
   // 매체별 — CPI·D7 ROAS(UA 칸) + Master 클릭·CVR
@@ -322,8 +325,8 @@ function renderS1() {
   const mrows = [...byM].map(([m, x]) => { const nn = sum(x.rows, r => r.n), cc = sum(x.rows, r => r.cost), R7 = roasK(x.rows, 7), k = mc.get(m) || [0, 0];
     return [cc, [esc(m), fmt.usd(cc, 0), fmt.n(nn), fmt.usd(ratio(cc, nn)), fmt.p(R7.v), fmt.n(k[0]), fmt.p(ratio(k[1], k[0]))]]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   h += `<div class="grid">`
-    + card(`국가별 CPI ${src("new")} <span class="muted">광고비 = Master API 국가별(geo) · 설치 = 원시 설치 리포트의 국가</span>`, geoT, "",
-        "D1 활동 = 설치 다음 날 인앱 이벤트 1건 이상(UA 보드 잔존 정의) · D7 ROAS = 설치 후 7일째까지 매출 관측이 끝난 설치일만, 광고 유저 매출만(국가·매체로는 오가닉 매출을 나눌 수 없다). KR 은 광고비만 있고 설치가 0 — 설치에서 KR 을 빼는 규칙(사내 테스트) 때문이며, 그 광고비는 UA 보드 광고비에도 들어 있다.")
+    + card(`국가별 CPI ${src("new")} <span class="muted">광고비 = Master API 국가별(geo) · 설치 = 원시 설치 리포트의 국가 · ROAS = ${PAID}</span>`, geoT, "",
+        "D1 활동 = 설치 다음 날 인앱 이벤트 1건 이상(UA 보드 잔존 정의) · D0·D1·D7 ROAS = 설치 후 0·1·7일째까지 매출 관측이 끝난 설치일만(칸마다 모인 설치일이 다르다), 광고 유저 매출만(국가·매체로는 오가닉 매출을 나눌 수 없다). KR 은 광고비만 있고 설치가 0 — 설치에서 KR 을 빼는 규칙(사내 테스트) 때문이며, 그 광고비는 UA 보드 광고비에도 들어 있다.")
     + card(`매체별 CPI · CVR ${src("ua")} <span class="muted">CVR 은 Master 설치 도착일만</span>`, mrows.length ? table(["매체", "광고비", "설치", "CPI", `D7 ROAS <span class="muted">${PAID}</span>`, "Master 클릭", "CVR(참고)"], mrows) : empty("선택한 기간에 UA 설치 없음"), "",
         "Master 노출·클릭은 광고 네트워크가 AF 에 넘긴 귀속 이벤트라 실제 광고 노출이 아니다(CTR 이 58~105% 로 나옴) — CVR 은 참고만.")
     + `</div>`;
