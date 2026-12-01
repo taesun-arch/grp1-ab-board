@@ -101,6 +101,7 @@ details.defs li{margin:4px 0}
     <div class="note" id="orgnote" hidden></div>
     <div class="note" id="costnote" hidden></div>
     <div class="note" id="retnote" hidden></div>
+    <div class="note" id="lvnote" hidden></div>
 
     <h2 class="gx-h2">캠페인 · 광고별 ROAS <small>설치 후 k일째까지 누적 매출 ÷ 광고비</small></h2>
     <div class="seg" id="roasMode"><button type="button" data-m="camp" class="on">캠페인 → 광고</button><button type="button" data-m="ad">광고 → 캠페인</button></div>
@@ -114,9 +115,11 @@ details.defs li{margin:4px 0}
     <h2 class="gx-h2">보조 지표 <small>CPI · 설치당 매출 · 잔존 · 스테이지 — 광고 유저</small></h2>
     <div class="card"><table id="aux"></table></div>
 
+    <div id="lvlsec">
     <h2 class="gx-h2">D0 최고 레벨 분포 <small>설치 당일 어디까지 갔나</small></h2>
     <div class="note">처음엔 “설치 전원” 줄만 보이고, 전체·날짜를 누르면 “D1 미복귀”(다음 날부터 한 번도 안 들어온 유저가 멈춘 레벨, 작은 숫자 = D1 관측이 끝난 설치자 수) 줄과 캠페인별이 함께 펼쳐집니다.</div>
     <div class="card"><table id="lvl"></table></div>
+    </div>
 
     <details class="defs"><summary>정의 · 데이터 출처 · 주의</summary><ul id="defs"></ul></details>
   </div>
@@ -125,10 +128,18 @@ details.defs li{margin:4px 0}
 <script>
 // 데이터가 오기 전에 히어로부터 게임 이름으로(?game= 또는 마지막 게임) — 복호·렌더가 끝날 때까지 자리표시자 제목이 보이던 것을 없앤다(2026-10-30).
 GX.prehero(document.getElementById('hero'));
+// GRP3 UA 보기(?grp=3, 2026-12-01 팀장님 "기존 UA 에 추가가 아니라 별도 보기") — 같은 화면이 ua-data-grp3.* 만 읽는다(grp1 과 섞지 않음).
+var UA_GRP3 = new URLSearchParams(location.search).get('grp') === '3', UA_FILE = UA_GRP3 ? 'ua-data-grp3' : 'ua-data';
+if (UA_GRP3) {
+  document.title = 'GRP3 UA · 마케팅';
+  document.querySelector('#hero .gx-pill').textContent = 'GRP3 · UA';
+  document.querySelector('#hero .gx-name').textContent = 'GRP3 UA';
+  var navUa = document.querySelector('.gx-switch a[href="ua.html"]'); if (navUa) navUa.removeAttribute('aria-current');
+}
 // 평문 ua-data.js 는 로컬(file:·localhost)에서만 — 공개 사이트엔 암호문만 있어 404 왕복이 됐었다.
-if (GX.wantsPlain()) document.write('<script src="ua-data.js"><\/script>');
+if (GX.wantsPlain()) document.write('<script src="' + UA_FILE + '.js"><\/script>');
+document.write('<script src="' + UA_FILE + '.enc.js"><\/script>');
 </script>
-<script src="ua-data.enc.js"></script>
 <script>
 (function(){
 'use strict';
@@ -140,6 +151,8 @@ const shift = (d, k) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.g
 GX.wireTheme($("theme")); GX.withHash();
 
 let D = null, G = null, M = null, CURVE, RK, NB, DATES, LO, HI, revCut, evCut, PLATS;
+let NOLV = false;      // 레벨 칸·표 해당 없음(meta.no_level — GRP3 UA, 2026-12-01): 'D0 평균 레벨' 열·보조 지표 레벨 3열·D0 최고 레벨 분포를 숨긴다
+const lvTh = () => NOLV ? "" : `<th class="sep">D0 평균 레벨</th>`;
 const st = {game: null, from: null, to: null, mode: "camp", os: "all"};
 const OSN = {ios: "iOS", aos: "Android"};
 try { const s = JSON.parse(localStorage.getItem("ua:state") || "{}"); if (s.mode === "ad" || s.mode === "camp") st.mode = s.mode; } catch (e) {}
@@ -278,9 +291,9 @@ function render() {
   {
     const ad = st.mode === "ad";
     document.querySelectorAll("#roasMode button").forEach(b => b.classList.toggle("on", b.dataset.m === st.mode));
-    const head = `<tr><th>${ad ? "광고 / 캠페인" : "캠페인 / 광고"}</th><th class="sep">광고비</th><th>설치</th><th>CPI</th>${M.ks.map((k, i) => `<th class="${i ? "" : "sep"}">D${k} ROAS</th>`).join("")}<th class="sep">D1 잔존</th><th class="sep">D0 평균 레벨</th></tr>`;
+    const head = `<tr><th>${ad ? "광고 / 캠페인" : "캠페인 / 광고"}</th><th class="sep">광고비</th><th>설치</th><th>CPI</th>${M.ks.map((k, i) => `<th class="${i ? "" : "sep"}">D${k} ROAS</th>`).join("")}<th class="sep">D1 잔존</th>${lvTh()}</tr>`;
     // 오가닉 포함 줄은 ROAS 만 — 잔존·레벨은 광고 유저 값이라 비운다(Opus 리뷰: 두 줄이 같은 잔존을 보여 오가닉 포함 잔존처럼 읽혔다)
-    const tail = m => m.allRow ? `<td class="sep na">—</td><td class="sep na">—</td>` : `${sepd(retCell(m, 1))}<td class="sep">${m.lv0_mean ?? "—"}</td>`;
+    const tail = m => m.allRow ? `<td class="sep na">—</td>${NOLV ? "" : `<td class="sep na">—</td>`}` : `${sepd(retCell(m, 1))}${NOLV ? "" : `<td class="sep">${m.lv0_mean ?? "—"}</td>`}`;
     const row = (name, m, cls, attr) => `<tr class="${cls}" ${attr}>${nameCell(name, m)}<td class="sep">${usd(m.cost)}</td><td>${m.n}</td><td>${usd(m.cpi)}</td>${M.ks.map((k, i) => roasCell(m.curve[k], m.n, !i)).join("")}${tail(m)}</tr>`;
     // 전체 줄 — 오가닉 포함(기본) + 광고 유저만(참고, 캠페인 줄의 합과 맞는 값)
     const body = (OA ? row(`전체 · ${ALL}`, OA, "total", "") + row(`전체 · ${PAID}(참고)`, O, "total", "") : row("전체", O, "total", ""))
@@ -289,11 +302,11 @@ function render() {
   }
   // ROAS 진행 — 설치일 통합, 누르면 캠페인별
   {
-    const head = `<tr><th>설치일 / 캠페인</th><th class="sep">광고비</th><th>설치</th><th>CPI</th>${CURVE.map((k, i) => `<th class="${i ? "" : "sep"}">D${k} ROAS</th>`).join("")}<th class="sep">D1 잔존</th><th class="sep">D0 평균 레벨</th></tr>`;
+    const head = `<tr><th>설치일 / 캠페인</th><th class="sep">광고비</th><th>설치</th><th>CPI</th>${CURVE.map((k, i) => `<th class="${i ? "" : "sep"}">D${k} ROAS</th>`).join("")}<th class="sep">D1 잔존</th>${lvTh()}</tr>`;
     // 설치일 줄 = 오가닉 포함(그날 af 행), 칸 제목 = 광고 유저만 값 · 캠페인 줄 = 광고 유저만
     const byD = new Map(); for (const r of AF) { if (!byD.has(r[0])) byD.set(r[0], []); byD.get(r[0]).push(r); }
     const body = treeRows((name, m, cls, attr) => { const day = cls.startsWith("camp") && hasAll(), cv = day ? allCurve(byD.get(name) || [], m) : m.curve;
-      return `<tr class="${cls}" ${attr}>${nameCell(name, m)}<td class="sep">${usd(m.cost)}</td><td>${m.n}</td><td>${usd(m.cpi)}</td>${cv.map((p, i) => roasCell(p, m.n, !i, day && m.curve[i][0] != null ? `${PAID} ${pct(m.curve[i][0])}` : "")).join("")}${sepd(retCell(m, 1))}<td class="sep">${m.lv0_mean ?? "—"}</td></tr>`; },
+      return `<tr class="${cls}" ${attr}>${nameCell(name, m)}<td class="sep">${usd(m.cost)}</td><td>${m.n}</td><td>${usd(m.cpi)}</td>${cv.map((p, i) => roasCell(p, m.n, !i, day && m.curve[i][0] != null ? `${PAID} ${pct(m.curve[i][0])}` : "")).join("")}${sepd(retCell(m, 1))}${NOLV ? "" : `<td class="sep">${m.lv0_mean ?? "—"}</td>`}</tr>`; },
       null, tree(cells, "d", "c"));
     table("daily", head, body, cells.length);
   }
@@ -301,13 +314,15 @@ function render() {
   {
     const cols = [["CPI", m => `<td>${usd(m.cpi)}</td>`, true], ["D0 매출/설치", m => `<td>${usd(m.arpu[0], 3)}</td>`, true], ["D1 매출/설치", m => `<td>${usd(m.arpu[1], 3)}</td>`],
       ["D1 잔존", m => retCell(m, 1), true], ["D3 잔존", m => retCell(m, 3)], ["D7 잔존", m => retCell(m, 7)],
-      ["D0 평균 레벨", m => `<td>${m.lv0_mean ?? "—"}</td>`, true], ["D0 LV10+", m => `<td>${pct(m.reach10)}</td>`], ["D0 LV30+", m => `<td>${pct(m.reach30)}</td>`]];
+      ["D0 평균 레벨", m => `<td>${m.lv0_mean ?? "—"}</td>`, true, "lv"], ["D0 LV10+", m => `<td>${pct(m.reach10)}</td>`, false, "lv"], ["D0 LV30+", m => `<td>${pct(m.reach30)}</td>`, false, "lv"]]
+      .filter(c => !(NOLV && c[3] === "lv"));
     const head = `<tr><th>캠페인 / 광고</th><th class="sep">설치</th>${cols.map(c => `<th class="${c[2] ? "sep" : ""}">${c[0]}</th>`).join("")}</tr>`;
     const body = treeRows((name, m, cls, attr) => `<tr class="${cls}" ${attr}>${nameCell(name, m)}<td class="sep">${m.n}</td>${cols.map(c => sepd(c[1](m), !!c[2])).join("")}</tr>`, O, tree(cells, "c", "a"));
     table("aux", head, body, cells.length);
   }
   // D0 최고 레벨 분포 — 설치 전원 줄만 먼저, 위 줄을 누르면 D1 미복귀 줄 + 캠페인별(각각 전원·미복귀)
-  {
+  $("lvlsec").hidden = NOLV;
+  if (!NOLV) {
     const B = M.lv_buckets;
     const head = `<tr><th>설치일 / 캠페인</th><th class="sep">대상</th><th>명</th>${B.map((b, i) => `<th class="${i ? "" : "sep"}">LV ${b}</th>`).join("")}</tr>`;
     const cellsOf = (n, dist) => dist.map((x, i) => `<td${i ? "" : ' class="sep"'}>${n ? pct(x / n) : "—"}</td>`).join("");
@@ -341,6 +356,9 @@ function useGame(key) {
   // 잔존 정의 차이(meta.ret_note, 2026-11-30 Bakery Rush — 접속 이벤트를 보내지 않는 게임) — 있으면 타일 아래 한 줄
   $("retnote").hidden = !M.ret_note;
   if (M.ret_note) $("retnote").innerHTML = `<b>잔존 정의가 다르다</b> — ${esc(M.ret_note)}`;
+  NOLV = !!M.no_level;
+  $("lvnote").hidden = !NOLV;
+  if (NOLV) $("lvnote").innerHTML = `<b>레벨 지표 해당 없음</b> — 이 게임은 레벨 이벤트 이름이 GRP1 게임(af_level_achieved·Level_Completed_N)과 달라 아직 맞추지 않았다. D0 평균 레벨·LV10+·LV30+·D0 최고 레벨 분포를 뺐다. 광고비·설치·ROAS·잔존은 그대로다.`;
   $("hdoc").textContent = `${PLATS.map(p => OSN[p] || p).join(" · ")} · ${M.media.join(" · ")} · 설치일 ${LO} ~ ${HI} · 게임 이벤트 관측 끝 ${M.obs_ev} · 매출 관측 끝 ${M.obs_rev || "없음"}`;
   $("defs").innerHTML = [
     "기간(설치일) = 위 칩. 모든 표·타일이 그 설치일 범위의 코호트만 합산한다(일반 보드의 코호트 카드와 같은 방식).",

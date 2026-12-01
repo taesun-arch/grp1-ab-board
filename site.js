@@ -23,6 +23,11 @@ window.GX = (function(){
     cw: {name:'Capy Was Here',      icon:'icons/cw.webp', art:'icons/cw-art.webp', color:'#e3b27a'},
     sj: {name:'Slushy Jam',         icon:'icons/sj.webp', art:'icons/sj-art.webp', color:'#2563ff'},
     br: {name:'Bakery Rush',        icon:'icons/br.webp', art:'icons/br-art.webp', color:'#d81b60'},
+    // GRP3 UA 보기(ua.html?grp=3, 2026-12-01) — 이 PC 에 프로젝트가 없어 아이콘·키아트 없이 이름·색만(히어로·전환 버튼은 글자로 나온다)
+    g3_kf:  {name:'Kitty Fever',     color:'#f4a261'},
+    g3_wps: {name:'Word Pop Sort',   color:'#2a9d8f'},
+    g3_jm:  {name:'Jigsaw Makeover', color:'#9b5de5'},
+    g3_pa:  {name:'Sand Slither',    color:'#e9c46a'},
   };
   const THEME_KEY = 'grp1:theme';
   const root = document.documentElement;

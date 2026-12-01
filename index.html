@@ -182,7 +182,7 @@ function render(S) {
   const uaKeys = order.filter(k => G[k].ua), genKeys = order.filter(k => G[k].general);
   const any = (G[uaKeys[0]] || G[genKeys[0]] || {}), last = (any.ua || any.general || {}).last;
   $('when').textContent = `${last || ''} (UTC) 기준 · 갱신 ${S.generated_at || ''}`;
-  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : ''].filter(Boolean).join(' · ');
+  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
   const icons = ks => ks.map(k => GX.GAMES[k] ? `<img src="${GX.GAMES[k].icon}" alt="" title="${esc(GX.GAMES[k].name)}">` : '').join('');
   const C = k => (GX.GAMES[k] || {}).color || 'var(--accent)';
   const I = k => (GX.GAMES[k] || {}).icon || '';
@@ -230,7 +230,9 @@ function render(S) {
     + `<a class="t board" href="kpi.html${hash}" style="--bc:#2fc79a"><div class="k">KPI · 획득~수익화</div><div class="name">KPI 보드</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="payback.html${hash}" style="--bc:#f0a040"><div class="k">ROAS FORECAST · 120일 회수 · 작업 중</div><div class="name">ROAS 예측</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7</div><div class="name">마케팅 보고서</div><div class="icons">${icons(window.LAUNCH_KEYS || [])}</div><span class="go">→</span></a>`
-    + `<a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><div class="icons">${icons(window.EXPERIMENT_KEYS || [])}</div><span class="go">→</span></a></div>`);
+    + `<a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><div class="icons">${icons(window.EXPERIMENT_KEYS || [])}</div><span class="go">→</span></a>`
+    // GRP3 UA(2026-12-01) — 기존 UA 보드와 섞지 않는 별도 보기. 메인 숫자(벤토·브리핑)에는 넣지 않고 바로가기만
+    + `<a class="t board" href="ua.html?grp=3${hash}" style="--bc:#9b5de5"><div class="k">GRP3 · UA (별도 보기)</div><div class="name">GRP3 UA</div><div class="s">광고비 나가는 grp3 게임</div><span class="go">→</span></a></div>`);
   $('bento').innerHTML = out;
 
   // ── 브리핑 ──
@@ -255,7 +257,7 @@ function render(S) {
 
 // 잠금 — 숫자가 없을 때도 보드 바로가기는 보인다
 function locked(enc, err) {
-  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : ''].filter(Boolean).join(' · ');
+  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
   $('bento').innerHTML = `<div class="bento"><div class="t lockt"><b>GRP1 대시보드</b><div class="s" style="margin-top:6px;font-size:13px;${err ? 'color:var(--crit)' : ''}">${err || '요약 숫자는 암호화되어 있습니다. 비밀번호를 입력하면 이 브라우저 안에서만 풉니다.'}</div>
     ${enc ? `<form id="pwform"><input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password"><button type="submit">열기</button></form>` : ''}</div>
     <div class="boards"><a class="t board" href="general.html${hash}" style="--bc:#6f93ff"><div class="k">GAME METRICS</div><div class="name">일반 지표 보드</div><span class="go">→</span></a>
@@ -263,7 +265,8 @@ function locked(enc, err) {
     <a class="t board" href="kpi.html${hash}" style="--bc:#2fc79a"><div class="k">KPI · 획득~수익화</div><div class="name">KPI 보드</div><span class="go">→</span></a>
     <a class="t board" href="payback.html${hash}" style="--bc:#f0a040"><div class="k">ROAS FORECAST · 120일 회수 · 작업 중</div><div class="name">ROAS 예측</div><span class="go">→</span></a>
     <a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7</div><div class="name">마케팅 보고서</div><span class="go">→</span></a>
-    <a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><span class="go">→</span></a></div></div>`;
+    <a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><span class="go">→</span></a>
+    <a class="t board" href="ua.html?grp=3${hash}" style="--bc:#9b5de5"><div class="k">GRP3 · UA (별도 보기)</div><div class="name">GRP3 UA</div><span class="go">→</span></a></div></div>`;
   $('bento').hidden = false; $('brief').hidden = true;
   if (enc) { $('pwform').onsubmit = async ev => { ev.preventDefault();
     try { const p = $('pw').value; const d = await decrypt(enc, p); try { localStorage.setItem(PWKEY, p); } catch (e) {} render(d); } catch (e) { locked(enc, '비밀번호가 맞지 않습니다.'); } }; }
