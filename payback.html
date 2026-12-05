@@ -454,11 +454,11 @@ function useGame(key, first) {
 }
 
 function boot(data) {
-  D = data; const keys = Object.keys(D.games || {});
+  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(Object.keys(D.games || {}));   // 최근 게임이 앞 · 이전 게임 접기(2026-12-05)
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = empty("ROAS 예측 데이터가 비어 있음 — python -m payback.build"); return; }
   $("lock").hidden = true; $("board").hidden = false;
   $("gen").textContent = `산출 ${D.generated_at || ""}`;
-  $("games").innerHTML = keys.map(k => GX.posterBtn(k, D.games[k].meta.game, false)).join("");
+  GX.gameNav($("games"), keys, k => D.games[k].meta.game, null);
   $("games").querySelectorAll(".gx-game").forEach(b => b.addEventListener("click", () => useGame(b.dataset.g)));
   const lg = GX.lastGame();
   useGame(keys.includes(Q.get("game")) ? Q.get("game") : (lg && keys.includes(lg) ? lg : keys[0]), true);

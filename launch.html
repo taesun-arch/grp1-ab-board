@@ -374,11 +374,11 @@ function useGame(key, remember) {
 }
 
 function boot(data) {
-  D = data; const keys = D.report_keys || [];
+  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(D.report_keys || []);   // 최근 게임이 앞 · 이전 게임 접기(2026-12-05)
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = empty("보고서 대상 게임이 아직 없음 — python -m launch.publish"); return; }
   $("lock").hidden = true; $("board").hidden = false;
   $("gen").textContent = `산출 ${D.generated_at || ""}`;
-  $("games").innerHTML = keys.map(k => GX.posterBtn(k, D.games[k].name, false)).join("");
+  GX.gameNav($("games"), keys, k => D.games[k].name, null);
   $("games").querySelectorAll(".gx-game").forEach(b => b.addEventListener("click", () => { notTarget = null; useGame(b.dataset.g, true); }));
   const want = Q.get("game") || GX.lastGame();
   if (want && keys.includes(want)) return useGame(want, !!Q.get("game"));

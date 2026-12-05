@@ -1,1 +1,1 @@
-window.LAUNCH_KEYS = ["pc","cd","cw","sj","bo","bs","rd"];
+window.LAUNCH_KEYS = ["rd","bs","bo","cw","sj","cd","pc"];

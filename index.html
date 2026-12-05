@@ -175,11 +175,27 @@ function watchBox(U) {
   el.hidden = false;
 }
 
+// 이전 게임 묶음 펼침 — 보드의 게임 줄과 같은 기억(grp1:oldGames)을 쓴다
+const OLD_KEY = 'grp1:oldGames';
+const oldOpen = () => { try { return localStorage.getItem(OLD_KEY) === '1'; } catch (e) { return false; } };
+function wireOld(scope) {
+  scope.querySelectorAll('section.old').forEach(sec => { const b = sec.querySelector('.gx-oldtog'), body = sec.querySelector('.oldbody');
+    b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open)); b.querySelector('.gx-arrow').textContent = open ? '←' : '→'; body.hidden = !open;
+      try { localStorage.setItem(OLD_KEY, open ? '1' : '0'); } catch (e) {}
+      document.querySelectorAll('section.old').forEach(o => { if (o === sec) return;            // 벤토·브리핑 두 보기를 같이
+        const ob = o.querySelector('.gx-oldtog'); ob.setAttribute('aria-expanded', String(open)); ob.querySelector('.gx-arrow').textContent = open ? '←' : '→'; o.querySelector('.oldbody').hidden = !open; }); }); });
+}
+const OLD_NOTE = '최근 7일 광고비·유료 설치가 없어 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록';
+
 function render(S) {
   const G = S.games || {};
   watchBox(S.unlisted);
-  const order = [...Object.keys(G)].sort((a, b) => ((G[b].ua || {}).cost || 0) - ((G[a].ua || {}).cost || 0) || ['bs', 'rd', 'bo', 'cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf', 'br'].indexOf(a) - ['bs', 'rd', 'bo', 'cw', 'sj', 'pc', 'cd', 'bh', 'pj', 'rb', 'co', 'mc', 'rr', 'tj', 'cl', 'sf', 'br'].indexOf(b));
-  const uaKeys = order.filter(k => G[k].ua), genKeys = order.filter(k => G[k].general);
+  // 순서 = 최근 게임이 앞(UA 시작일 늦은 순, 산출의 lifecycle.rank — 2026-12-05). 이전 게임(마지막 유료 7일 지남)은 맨 아래 접힌 묶음으로
+  GX.lifecycle(S.lifecycle);
+  const order = GX.order(Object.keys(G)), live = order.filter(k => !GX.isOld(k)), olds = order.filter(k => GX.isOld(k));
+  const LCi = k => (S.lifecycle || {})[k] || {};
+  const uaKeys = live.filter(k => G[k].ua), genKeys = live.filter(k => G[k].general);
   const any = (G[uaKeys[0]] || G[genKeys[0]] || {}), last = (any.ua || any.general || {}).last;
   $('when').textContent = `${last || ''} (UTC) 기준 · 갱신 ${S.generated_at || ''}`;
   $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
@@ -224,6 +240,17 @@ function render(S) {
       <div><div class="k">D1 잔존</div><div class="mid">${pct(g.d1)}</div><div class="s">최근 7코호트</div></div></div>
       <div class="spark">${spark(g.dau_spark, C(k), 56)}<div class="s">DAU 14일</div></div></a>`; });
   if (genKeys.length) out += grp('DAU', 'DAU = 마지막 날 · 7일 전 대비 · D1 잔존 = 최근 7개 성숙 코호트(af_login · 오가닉 포함)', h);
+  // 이전 게임(2026-12-05) — 접힌 묶음. 타일은 게임 타일과 같은 모양, 숫자는 수집을 멈춘 날까지(DAU 날짜를 밝힌다)
+  if (olds.length) {
+    const os_ = even(olds.length, 4); h = '';
+    olds.forEach((k, i) => { const g = G[k].general, u = G[k].ua, L = LCi(k);
+      h += `<a class="t g" href="${g ? gen(k) : uaUrl(k)}" style="--gs:${os_[i]};--c:${C(k)}"><div class="head"><img src="${I(k)}" alt=""><div><div class="name" style="font-size:19px">${esc(G[k].name)}</div><div class="s">마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} · 수집 중지</div></div></div>
+        <div class="row3">${g ? `<div><div class="k">DAU · ${md(g.last)}</div><div class="mid">${num(g.dau)}</div></div><div><div class="k">D1 잔존</div><div class="mid">${pct(g.d1)}</div><div class="s">마지막 7코호트</div></div>`
+          : `<div><div class="k">D1 ROAS · ${bn(u)}</div><div class="mid">${pct(u.d1)}</div><div class="s">설치 ${num(u.d1_n)}명</div></div>`}</div>
+        ${g ? `<div class="spark">${spark(g.dau_spark, C(k), 56)}<div class="s">DAU 마지막 14일</div></div>` : ''}</a>`; });
+    const open = oldOpen();
+    out += `<section class="grp old"><h2><button class="gx-oldtog" type="button" aria-expanded="${open}">이전 게임 ${olds.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button><small>${OLD_NOTE}</small></h2><div class="bento oldbody"${open ? '' : ' hidden'}>${h}</div></section>`;
+  }
   // 보드 바로가기 여섯(일반·UA·KPI·ROAS 예측·마케팅 보고서 2026-11-19·A/B 테스트 2026-11-24) — 자기 묶음에서 한 줄(.boards: 넓으면 다섯 장, 좁으면 줄바꿈)
   out += grp('보드', '', `<div class="boards"><a class="t board" href="general.html${hash}" style="--bc:#6f93ff"><div class="k">GAME METRICS</div><div class="name">일반 지표 보드</div><div class="icons">${icons(genKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="ua.html${hash}" style="--bc:#ff6fb5"><div class="k">MARKETING · UA</div><div class="name">UA · 마케팅 보드</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
@@ -251,7 +278,20 @@ function render(S) {
         ${m('DAU', num(g.dau), dauDelta(g))}${m('설치', num(g.installs))}${m('D1 잔존', pct(g.d1), '코호트 ' + num(g.d1_n) + '명')}
         ${m('매출 · ' + md(g.rev_day), usd(g.rev), g.iaa ? 'IAP + 광고' : 'IAP (광고 없음)')}${m('', '')}
         <div class="spark">${spark(g.dau_spark, C(k), 38)}<div class="s">DAU 14일</div></div><span class="go2">→</span></a>`; }).join('') + `</section>`;
+  // 이전 게임(2026-12-05) — 접힌 줄 묶음. 일반 지표가 있으면 게임 지표 줄 모양, 없으면 UA 숫자 둘
+  if (olds.length) {
+    const open = oldOpen();
+    a += `<section class="blk old"><h2><button class="gx-oldtog" type="button" aria-expanded="${open}">이전 게임 ${olds.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button><small>${OLD_NOTE}</small></h2><div class="oldbody"${open ? '' : ' hidden'}>`
+      + olds.map(k => { const g = G[k].general, u = G[k].ua, L = LCi(k), sub = `마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} · 수집 중지`;
+        return g ? `<a class="row" href="${gen(k)}" style="--c:${C(k)}">${who(k, sub)}
+          ${m('DAU · ' + md(g.last), num(g.dau))}${m('설치', num(g.installs))}${m('D1 잔존', pct(g.d1), '코호트 ' + num(g.d1_n) + '명')}
+          ${m('매출 · ' + md(g.rev_day), usd(g.rev), g.iaa ? 'IAP + 광고' : 'IAP (광고 없음)')}${m('', '')}
+          <div class="spark">${spark(g.dau_spark, C(k), 38)}<div class="s">DAU 마지막 14일</div></div><span class="go2">→</span></a>`
+          : `<a class="row" href="${uaUrl(k)}" style="--c:${C(k)}">${who(k, sub)}${m('D1 ROAS', pct(u.d1), '설치 ' + num(u.d1_n) + '명')}${m('D1 잔존', pct(u.r1), r1s(u, '광고 유저 '))}${m('', '')}${m('', '')}${m('', '')}<div></div><span class="go2">→</span></a>`; }).join('')
+      + `</div></section>`;
+  }
   $('brief').innerHTML = a;
+  wireOld(document);
   setView(view);
 }
 

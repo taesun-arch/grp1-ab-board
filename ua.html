@@ -401,11 +401,12 @@ function unpack(g) {
 function boot(data) {
   D = data;
   for (const k in D.games || {}) unpack(D.games[k]);
-  const keys = Object.keys(D.games || {}).filter(k => (D.games[k].cells || []).length);
+  GX.lifecycle(D.lifecycle);       // 최근 게임이 앞 · 이전 게임(광고 중지)은 끝에 접기(2026-12-05)
+  const keys = GX.order(Object.keys(D.games || {}).filter(k => (D.games[k].cells || []).length));
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = `<div class="empty">UA 데이터가 비어 있음 — python -m ua.pull · python -m ua.build</div>`; return; }
   $("lock").hidden = true; $("board").hidden = false;
   $("gen").textContent = `산출 ${D.generated_at || ""}`;
-  $("games").innerHTML = keys.map(k => GX.posterBtn(k, D.games[k].meta.game, false)).join("");
+  GX.gameNav($("games"), keys, k => D.games[k].meta.game, null);
   $("games").querySelectorAll(".gx-game").forEach(b => b.addEventListener("click", () => useGame(b.dataset.g)));
   document.querySelectorAll("#roasMode button").forEach(b => b.addEventListener("click", () => { st.mode = b.dataset.m; save(); render(); }));
   // ?game= > 이 탭에서 마지막으로 본 게임(보드를 오가도 같은 게임 유지 — 복호 전에 미리 채운 히어로와 일치) > 첫 게임
