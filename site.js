@@ -9,6 +9,8 @@ window.GX = (function(){
   // color = 아이콘에서 고른 강조색(히어로 배지·선택 테두리) — 게임끼리 겹치지 않게(cw 카피바라 털색, 기존 11색과 CIE76 최소 33.8 ·
   // sj 아이콘 배경 파랑, 기존 12색과 최소 32.8 · br 딸기 시럽, 기존 13색과 최소 30.2 · bo 아이콘 배경 보라, 기존 14색·grp3 4색과 최소 44.1(bh)).
   // br 아이콘 = cafesort origin/1.8.6 br_default_1024(07-06 '앱아이콘 변경'). bo 아이콘 = Boutique origin/develop da_default_1024(c37daa11 11-30 '앱아이콘교체').
+  // bs 아이콘 = Flowershop origin/1.0.0 da_default_1024(b4133734 11-30 'Bouquet Sort 브랜딩'), 색 = 배경 민트(기존 15색·grp3 4색과 최소 25.1 rb) ·
+  // rd 아이콘 = DonutStreak origin/release/1.0.0 da_default_1024(33ec0dcc 12-02 '앱아이콘 교체'), 색 = 배경 빨강(최소 28.0 cl). 청록·분홍은 mc·g3_wps·br 와 10~22 라 피함.
   const GAMES = {
     co: {name:'Cube Coaster',       icon:'icons/co.webp', art:'icons/co-art.webp', color:'#a58bff'},
     mc: {name:'Merge Cube Blast',   icon:'icons/mc.webp', art:'icons/mc-art.webp', color:'#36d6c8'},
@@ -25,6 +27,8 @@ window.GX = (function(){
     sj: {name:'Slushy Jam',         icon:'icons/sj.webp', art:'icons/sj-art.webp', color:'#2563ff'},
     br: {name:'Bakery Rush',        icon:'icons/br.webp', art:'icons/br-art.webp', color:'#d81b60'},
     bo: {name:'Boutique Orders',    icon:'icons/bo.webp', art:'icons/bo-art.webp', color:'#8f00ff'},
+    bs: {name:'Bouquet Sort',       icon:'icons/bs.webp', art:'icons/bs-art.webp', color:'#00f0b0'},
+    rd: {name:'Ribbon Donuts',      icon:'icons/rd.webp', art:'icons/rd-art.webp', color:'#b0001a'},
     // GRP3 UA 보기(ua.html?grp=3, 2026-12-01) — 이 PC 에 프로젝트가 없어 아이콘·키아트 없이 이름·색만(히어로·전환 버튼은 글자로 나온다)
     g3_kf:  {name:'Kitty Fever',     color:'#f4a261'},
     g3_wps: {name:'Word Pop Sort',   color:'#2a9d8f'},
