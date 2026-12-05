@@ -216,7 +216,10 @@ function render(S) {
   const grp = (title, note, body) => `<section class="grp"><h2>${title}${note ? ` <small>${note}</small>` : ''}</h2><div class="bento">${body}</div></section>`;
   let h = '', out = '';
   if (uaKeys.length) {
-    const f = uaKeys[0], u = G[f].ua;
+    // 큰 타일 = 마지막 설치일 광고비 1위(같으면 최근 게임), 옆·아래 타일은 나머지를 최근 순으로(2026-12-06 — 최근 순으로 바꿨더니
+    // 하루치 신작이 큰 타일에 올라 D1 ROAS 가 빈 값이었다)
+    const f = uaKeys.reduce((b, k) => ((G[k].ua.cost || 0) > (G[b].ua.cost || 0) ? k : b), uaKeys[0]), u = G[f].ua;
+    const rest = uaKeys.filter(k => k !== f);
     h += `<a class="t hero" href="${uaUrl(f)}" style="--c:${C(f)};${uaKeys.length === 1 ? '--hs:12' : ''}">${GX.GAMES[f] ? `<img class="art" src="${GX.GAMES[f].art}" alt="">` : ''}<span class="pill">UA 진행 중</span>
       <div class="name">${esc(G[f].name)}</div>
       <div class="kv"><div><div class="k">D1 ROAS · 최근 7일 · ${bn(u)}</div><div class="big">${pct(u.d1)}</div><div class="s">설치 ${num(u.d1_n)}명 · 본전 100%${ref(u, 'd1')}</div></div>
@@ -226,7 +229,7 @@ function render(S) {
     // 어제 합계 타일은 2026-11-05 제거(팀장님). 폭·높이는 CSS 변수로만 넘긴다(인라인 grid-column 은 좁은 화면 미디어 쿼리를 덮어쓴다) —
     // UA 1게임 = 히어로 전체 폭(--hs), 2게임 = 옆 타일 두 줄(--rs)
     const spans = even(Math.max(uaKeys.length - 3, 0), 3);
-    uaKeys.slice(1).forEach((k, i) => { const v = G[k].ua;
+    rest.forEach((k, i) => { const v = G[k].ua;
       const [oc, os] = i >= 2 ? [' over', `--span:${spans[i - 2]};`] : ['', uaKeys.length === 2 ? '--rs:2;' : ''];
       h += `<a class="t side${oc}" href="${uaUrl(k)}" style="${os}--c:${C(k)}"><div class="head"><img src="${I(k)}" alt=""><span class="name" style="font-size:20px">${esc(G[k].name)}</span><span class="s" style="margin-left:auto">UA</span></div>
         <div class="row3"><div><div class="k">D1 ROAS · 7일 · ${bn(v)}</div><div class="mid" style="color:${C(k)}">${pct(v.d1)}</div>${v.basis === 'all' && v.d1_paid != null ? `<div class="s">광고 유저만 ${pct(v.d1_paid)}</div>` : ''}</div><div><div class="k">D1 잔존 · 7일</div><div class="mid">${pct(v.r1)}</div><div class="s">${r1s(v, '광고 유저 ')}</div></div><div><div class="k">광고비 · ${md(v.last)}</div><div class="mid">${usd(v.cost)}</div></div><div><div class="k">CPI</div><div class="mid">${usd(v.cpi, 2)}</div></div></div></a>`; });
