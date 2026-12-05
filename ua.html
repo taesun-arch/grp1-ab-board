@@ -401,7 +401,7 @@ function unpack(g) {
 function boot(data) {
   D = data;
   for (const k in D.games || {}) unpack(D.games[k]);
-  GX.lifecycle(D.lifecycle);       // 최근 게임이 앞 · 이전 게임(광고 중지)은 끝에 접기(2026-12-05)
+  GX.lifecycle(D.lifecycle);       // 최근 게임이 앞 · 마케팅 종료 게임은 끝에 접기(2026-12-05)
   const keys = GX.order(Object.keys(D.games || {}).filter(k => (D.games[k].cells || []).length));
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = `<div class="empty">UA 데이터가 비어 있음 — python -m ua.pull · python -m ua.build</div>`; return; }
   $("lock").hidden = true; $("board").hidden = false;

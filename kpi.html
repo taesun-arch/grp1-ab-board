@@ -621,7 +621,7 @@ function useGame(key, first) {
 }
 
 function boot(data) {
-  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(Object.keys(D.games || {}));   // 최근 게임이 앞 · 이전 게임 접기(2026-12-05)
+  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(Object.keys(D.games || {}));   // 최근 게임이 앞 · 마케팅 종료 게임 접기(2026-12-05)
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = `<div class="empty">KPI 데이터가 비어 있음 — python -m kpi.build</div>`; return; }
   $("lock").hidden = true; $("board").hidden = false;
   $("gen").textContent = `산출 ${D.generated_at || ""}`;

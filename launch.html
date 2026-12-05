@@ -374,7 +374,7 @@ function useGame(key, remember) {
 }
 
 function boot(data) {
-  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(D.report_keys || []);   // 최근 게임이 앞 · 이전 게임 접기(2026-12-05)
+  D = data; GX.lifecycle(D.lifecycle); const keys = GX.order(D.report_keys || []);   // 최근 게임이 앞 · 마케팅 종료 게임 접기(2026-12-05)
   if (!keys.length) { $("lock").hidden = false; $("lock").innerHTML = empty("보고서 대상 게임이 아직 없음 — python -m launch.publish"); return; }
   $("lock").hidden = true; $("board").hidden = false;
   $("gen").textContent = `산출 ${D.generated_at || ""}`;

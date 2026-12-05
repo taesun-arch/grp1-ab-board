@@ -60,16 +60,16 @@ window.GX = (function(){
       a.setAttribute('href', base + h);
     });
   }
-  // ── 게임 순서 · 이전 게임(2026-12-05) ──
+  // ── 게임 순서 · 마케팅 종료 게임(2026-12-05) ──
   // 산출(ua.lifecycle.attach)이 D.lifecycle = {키: {status, last_paid, start, rank}} 을 붙인다. rank = 최근 게임이 앞(UA 시작일 늦은 순).
-  // status 'dropped' = 마지막 유료(설치·광고비)에서 7일 지남 → 원시 수집을 멈춘 게임. 기록은 그대로 두고 게임 줄 끝 '이전 게임 N →' 뒤로 접는다.
+  // status 'dropped' = 마지막 유료(설치·광고비)에서 7일 지남 → 원시 수집을 멈춘 게임. 기록은 그대로 두고 게임 줄 끝 '마케팅 종료 N →' 뒤로 접는다.
   // lifecycle 이 없는 옛 산출이면 받은 순서 그대로·접기 없음.
   let LC = {};
   const OLD_KEY = 'grp1:oldGames';          // 펼침 상태 — 보드끼리 같이 쓴다(이 브라우저에 기억)
   function lifecycle(m){ LC = m || {}; return LC; }
   const isOld = k => (LC[k] || {}).status === 'dropped';
   const md = d => d ? String(d).slice(5) : '';
-  // 진행 게임(최근 순) 뒤에 이전 게임(최근 순)
+  // 진행 게임(최근 순) 뒤에 마케팅 종료 게임(최근 순)
   function order(keys){
     const pos = new Map(keys.map((k, i) => [k, i]));
     const r = k => LC[k] && LC[k].rank != null ? LC[k].rank : 1e6 + pos.get(k);
@@ -84,7 +84,7 @@ window.GX = (function(){
     tog.querySelector('.gx-arrow').textContent = open ? '←' : '→';
     if (remember) { try { localStorage.setItem(OLD_KEY, open ? '1' : '0'); } catch (e) {} }
   }
-  // 게임 줄 — 진행 게임 + '이전 게임 N →' + (펼치면) 이전 게임. 버튼은 접혀 있어도 전부 DOM 에 있다(보드가 .gx-game 마다 클릭을 단다).
+  // 게임 줄 — 진행 게임 + '마케팅 종료 N →' + (펼치면) 마케팅 종료 게임. 버튼은 접혀 있어도 전부 DOM 에 있다(보드가 .gx-game 마다 클릭을 단다).
   // 반환 = 화면 순서의 키 목록(첫 진행 게임이 기본 게임).
   function gameNav(nav, keys, nameOf, selected){
     const ks = order(keys), act = ks.filter(k => !isOld(k)), old = ks.filter(isOld);
@@ -92,7 +92,7 @@ window.GX = (function(){
     let h = act.map(btn).join('');
     if (old.length) {
       const open = oldOpen() || !!(selected && isOld(selected));
-      h += `<button class="gx-oldtog" type="button" aria-expanded="${open}" title="최근 7일 광고비·유료 설치가 없어 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록">이전 게임 ${old.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button>`
+      h += `<button class="gx-oldtog" type="button" aria-expanded="${open}" title="최근 7일 광고비·유료 설치가 없어 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록">마케팅 종료 ${old.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button>`
         + `<span class="gx-old"${open ? '' : ' hidden'}>${old.map(btn).join('')}</span>`;
     }
     nav.innerHTML = h;
@@ -110,12 +110,12 @@ window.GX = (function(){
     if (wash) wash.style.backgroundImage = g.art ? `url("${g.art}")` : 'none';
     if (art) { if (g.art) { art.src = g.art; art.hidden = false; } else art.hidden = true; }
     if (name) name.textContent = g.name || fallbackName || key;
-    // 이전 게임 — 이름 아래 한 줄 + 게임 줄의 접힌 묶음을 편다(고른 게임이 숨어 있지 않게, 펼침 기억은 바꾸지 않음)
+    // 마케팅 종료 게임 — 이름 아래 한 줄 + 게임 줄의 접힌 묶음을 편다(고른 게임이 숨어 있지 않게, 펼침 기억은 바꾸지 않음)
     let note = el.querySelector('.gx-dropnote');
     const L = LC[key];
     if (L && L.status === 'dropped') {
       if (!note && name) { note = document.createElement('div'); note.className = 'gx-dropnote'; name.insertAdjacentElement('afterend', note); }
-      if (note) { note.textContent = `이전 게임 · 마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} — 7일 넘게 광고비가 없어 수집을 멈췄습니다. 숫자는 멈춘 날까지의 기록입니다.`; note.hidden = false; }
+      if (note) { note.textContent = `마케팅 종료 · 마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} — 7일 넘게 광고비가 없어 수집을 멈췄습니다. 숫자는 멈춘 날까지의 기록입니다.`; note.hidden = false; }
       document.querySelectorAll('.gx-games').forEach(nav => { if (nav.querySelector(`:scope > .gx-old [data-g="${key}"]`)) setOld(nav, true, false); });
     } else if (note) note.hidden = true;
   }

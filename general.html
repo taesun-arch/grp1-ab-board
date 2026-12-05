@@ -1448,7 +1448,7 @@ function renderSlices(J){
 
 // ── 상단 UI ──
 function boot(data){
-  // 순서 = 최근 게임이 앞, 이전 게임(광고 중지)은 끝에 접는다(GX.order·gameNav, 2026-12-05) — 첫 게임 = 가장 최근 진행 게임
+  // 순서 = 최근 게임이 앞, 마케팅 종료 게임은 끝에 접는다(GX.order·gameNav, 2026-12-05) — 첫 게임 = 가장 최근 진행 게임
   D = data; GX.lifecycle(D.lifecycle); games = GX.order(Object.keys(D.games||{})); game = games[0];
   if(!games.length){ $('empty').hidden=false; $('empty').textContent='데이터가 비어 있음 — python -m general.build 실행'; return; }
   $('empty').hidden=true;

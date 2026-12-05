@@ -72,7 +72,7 @@
 .gx-game[aria-selected="true"]{color:var(--ink)}
 .gx-game[aria-selected="true"] img{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--gc,var(--accent))}
 .gx-game[disabled]{opacity:.4;cursor:default}
-/* 이전 게임(2026-12-05, GX.gameNav) — 광고비를 7일 넘게 안 쓴 게임. 게임 줄 끝 접기 버튼 + 펼친 묶음(흐리게), 히어로 이름 아래 한 줄 */
+/* 마케팅 종료 게임(2026-12-05, GX.gameNav) — 광고비를 7일 넘게 안 쓴 게임. 게임 줄 끝 접기 버튼 + 펼친 묶음(흐리게), 히어로 이름 아래 한 줄 */
 .gx-oldtog{align-self:center;border:1px dashed var(--line);border-radius:999px;background:transparent;color:var(--ink-3);
   font:600 12px/1 var(--font);padding:8px 12px;cursor:pointer;white-space:nowrap}
 .gx-oldtog:hover,.gx-oldtog[aria-expanded="true"]{color:var(--ink);border-color:var(--ink-3)}
