@@ -93,6 +93,23 @@ details.defs summary{cursor:pointer;font-weight:600;color:var(--ink)} details.de
 .lock input{background:var(--card-2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--ink);min-width:0}
 .lock button{border:0;border-radius:999px;padding:8px 18px;background:var(--ink);color:var(--bg);font-weight:600}
 .err{color:var(--crit)}
+/* 날짜별 창(2026-12-10) — 일반 보드 '크게 보기' 와 같은 틀(.mdlg). Ⅲ·Ⅳ 타일·표 카드를 누르면 연다 */
+.mdlg{width:min(94vw,1800px);height:90vh;max-width:none;max-height:none;padding:0;overflow:hidden;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.mdlg[open]{display:flex;flex-direction:column}
+.mdlg::backdrop{background:rgba(0,0,0,.62)}
+.mdlg .mh{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;padding:14px 18px 12px;border-bottom:1px solid var(--line)}
+.mdlg .mh b{font-size:16px;font-weight:600}
+.mdlg .mh .seg{margin-left:0}
+.mdlg .dayx{margin-left:auto;border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 11px;color:var(--ink-2)}
+.mdlg .mb{flex:1;overflow:auto;padding:14px 18px 24px;display:flex;flex-direction:column;gap:12px}
+.mdlg .mb > *{flex-shrink:0}   /* 표가 길어도 그래프가 눌리지 않게 — 넘치면 창 안에서 스크롤(최종 리뷰: 22일이면 42px 로 눌렸다) */
+.mdlg svg{max-height:380px} .mdlg .tscroll{max-height:none;overflow:visible}
+.tile.click{cursor:pointer} .tile.click:hover{border-color:var(--line)}
+.tile.click .k{padding-right:44px}   /* 구석 '날짜별' 자리 — 라벨·꼬리표가 그 밑으로 들어가지 않게 */
+.tile .dmark{position:absolute;top:9px;right:11px;font-size:10.5px;color:var(--ink-3)}
+.dayb{margin-left:auto;border:1px solid var(--line);background:transparent;border-radius:999px;padding:1px 10px;font-size:11.5px;color:var(--ink-2)}
+.dayb:hover,.mdlg .dayx:hover{color:var(--ink);border-color:var(--ink-3)}
+@media (max-width:720px){ .mdlg{width:100vw;height:100dvh;border-radius:0} }
 @media (max-width:720px){
   .tile .v{font-size:21px}
   /* 폰 폭(390px)에서 가로 넘침 제거 — 섹션 여백·타일 2열·날짜 칸 폭 */
@@ -129,6 +146,7 @@ details.defs summary{cursor:pointer;font-weight:600;color:var(--ink)} details.de
     <details class="defs"><summary>정의 · 데이터 출처 · 주의</summary><ul id="defs"></ul></details>
   </div>
 </main>
+<dialog id="daymodal" class="mdlg" aria-label="날짜별"></dialog>
 
 <script>
 GX.prehero(document.getElementById('hero'));
@@ -163,10 +181,13 @@ let D = null, G = null, M = null, LO, HI, OK, CAP = {};
 
 // ── 공용 조각 ──
 // sub = 아래 줄(한눈에 읽어야 하는 숫자·모집단만) · o.tip = 정의 — 라벨 옆 느낌표 툴팁(GX.tips, 2026-11-06)
+// o.day = 날짜별 창 키(DAY) — 타일 전체가 눌림 영역(Enter·Space 도), 구석에 '날짜별'(2026-12-10)
 function tile(label, value, sub, s, o = {}) {
   const meter = o.meter != null ? `<div class="meter${o.hit ? " hit" : ""}" style="width:${Math.max(0, Math.min(1, o.meter)) * 100}%"></div>` : "";
-  return `<div class="tile"><div class="k">${label} ${s ? src(s) : ""}${o.tip ? ` <span class="muted">${o.tip}</span>` : ""}</div><div class="v${o.hit ? " hit" : ""}">${value}</div><div class="s">${sub || ""}</div>${meter}</div>`;
+  const day = o.day && DAY[o.day] ? ` data-day="${o.day}" tabindex="0" role="button" aria-label="${esc(DAY[o.day].title)} 날짜별 보기"` : "";
+  return `<div class="tile${day ? " click" : ""}"${day}><div class="k">${label} ${s ? src(s) : ""}${o.tip ? ` <span class="muted">${o.tip}</span>` : ""}</div><div class="v${o.hit ? " hit" : ""}">${value}</div><div class="s">${sub || ""}</div>${meter}${day ? `<span class="dmark">날짜별</span>` : ""}</div>`;
 }
+const dayBtn = key => `<button type="button" class="dayb" data-day="${key}">날짜별</button>`;
 const card = (title, body, cls = "", foot = "") => `<div class="card ${cls}"><h3>${title}</h3>${body}${foot ? `<div class="foot">${foot}</div>` : ""}</div>`;
 const empty = msg => `<div class="empty">${esc(msg)}</div>`;
 const bar = (v, max) => `<span class="bar"><i style="width:${max > 0 ? Math.max(0, Math.min(100, v / max * 100)).toFixed(0) : 0}%"></i></span>`;
@@ -178,6 +199,34 @@ function table(head, rows, total, rcls) {        // rcls = 줄마다 tr class(�
 // 국가별 표에서 체크를 끈 국가 — 게임별, 이 페이지를 연 동안만(새로 열면 전부 켜짐). geoAll = 마지막으로 그린 표의 국가 전부(헤더 '전체' 체크용)
 const GEO_OFF = new Map(); let geoAll = [];
 const geoOff = () => { let s = GEO_OFF.get(M.key); if (!s) GEO_OFF.set(M.key, s = new Set()); return s; };
+// 국가 필터(2026-12-10, 산출 meta.by_country 게임 — pc 먼저): 끈 국가가 있으면 Ⅰ~Ⅴ 전부를 국가 칸(ua_cc·af_cc·act_cc·gen_cc·morg)에서
+// 켠 국가만 더해 같은 함수로 계산한다. 끈 국가가 없으면 기존 칸 그대로(숫자 변화 0). 국가 칸이 없는 게임은 지금처럼 국가 표 '전체' 줄만.
+// 국가 전체(universe) = 그 게임 국가 칸·geo 의 모든 국가 코드(전 날짜). 국가 빈 행은 '(none)'. 모든 행이 체크 하나(상위 15개국 각자 · 나머지는 '기타')에 속한다.
+let UNIV = null;
+function ccUniverse() {
+  if (UNIV) return UNIV;
+  const s = new Set();
+  for (const r of G.geo || []) s.add(r[2]);
+  for (const k of ["ua_cc", "act_cc", "gen_cc"]) for (const r of G[k] || []) s.add(r.cc);
+  for (const k of ["af_cc", "morg"]) for (const r of G[k] || []) s.add(r[2]);
+  return (UNIV = s);
+}
+const ccOn = () => !!CAP.cc && geoOff().size > 0;
+const ccSel = cc => !geoOff().has(cc);
+// 상태 문구 — 도구 줄 칩·날짜별 창 머리
+function ccLabel() {
+  const off = geoOff();
+  if (!CAP.cc) return off.size ? "국가 필터 미적용 — 이 게임은 국가별 칸이 없다" : "국가 전체";
+  if (!off.size) return "국가 전체";
+  const on = [...ccUniverse()].filter(c => !off.has(c)).sort();
+  if (!on.length) return "국가 선택 없음";
+  if (on.length <= 3) return "국가 " + on.join(" · ");
+  if (off.size <= 3) return [...off].sort().join(" · ") + " 제외";
+  return `국가 ${on.length}개국 선택`;
+}
+// 국가 필터 중 국가별 일반 코호트가 없을 때 일반 정의 칸의 사유(있으면 null)
+const genWhy = () => ccOn() && !G.gen_cc ? (M.gen_cc === "mismatch" ? "일반 산출과 국가별 파일이 다른 회차라 국가로 거를 수 없다" : "국가별 일반 코호트 파일이 없다") : null;
+const NOCLICK = "국가별 클릭은 받지 않는다(국가별 광고비 파일에 클릭 열 없음)";
 // KPI 표 34개(원래 40개 — 스토어·실험 6개는 2026-11-01 팀장님 결정으로 뺐다) × 게임별 상태. 상태 함수가 null 이면 표시,
 // ["na", 사유] = 이 게임엔 해당 없음(계측·설계) · ["later", 사유] = 신규 게임부터 계측 · ["skip", 사유] = 안 하기로 함(11-01).
 // 커버리지 띠와 섹션 아래 '이 탭에 없는 KPI' 가 이 표 하나에서 나온다.
@@ -255,11 +304,12 @@ function barChart(points, o) {
 // ── 필터된 칸 ──
 const inR = d => d >= st.from && d <= st.to;
 const osOk = p => st.os === "all" || p === st.os;
-const uaRows = () => G.ua.filter(r => inR(r.d) && osOk(r.p));
+// 국가 필터 중(ccOn)이면 국가 칸에서 켠 국가만 — 같은 모양이라 아래 합산 함수가 그대로 돈다(날짜별로 묶는 곳은 같은 날 여러 줄을 더한다)
+const uaRows = () => (ccOn() ? G.ua_cc.filter(r => ccSel(r.cc)) : G.ua).filter(r => inR(r.d) && osOk(r.p));
 const geoRows = () => G.geo.filter(r => inR(r[0]) && osOk(r[1]));
 const masterRows = () => G.master.filter(r => inR(r[0]) && osOk(r[1]) && OK.has(r[0] + "|" + r[1]));
-const actRows = () => G.act.filter(r => inR(r.d) && osOk(r.p));
-const genRows = () => G.gen ? G.gen.rows.filter(r => inR(r.d) && osOk(r.os)) : [];
+const actRows = () => (ccOn() ? (G.act_cc || []).filter(r => ccSel(r.cc)) : G.act).filter(r => inR(r.d) && osOk(r.p));
+const genRows = () => !G.gen ? [] : (ccOn() ? (G.gen_cc || []).filter(r => ccSel(r.cc)) : G.gen.rows).filter(r => inR(r.d) && osOk(r.os));
 const sum = (rows, f) => rows.reduce((a, r) => a + (f(r) || 0), 0);
 
 // UA 코호트 — ROAS·LTV 는 설치 후 k일째까지 매출 관측이 끝난 설치일만(ua.html agg 와 같은 규칙)
@@ -275,7 +325,9 @@ const ltvK = (rows, k) => uaK(rows, k, r => r.rev[k], r => r.n);
 const ALL = "오가닉 포함", PAID = "광고 유저만";
 const hasAll = () => !!(G.af && G.af.length);                     // 옛 산출(af 없음)은 광고 유저만이 기본
 const mainName = () => hasAll() ? ALL : PAID;
-const afRows = os => (G.af || []).filter(r => inR(r[0]) && (os ? r[1] === os : osOk(r[1])));
+// 국가 필터 중 = af_cc [d, p, cc, 광고비, 누적] 에서 켠 국가만, 기존 af 모양 [d, p, 광고비, 누적] 으로
+const afRows = os => (ccOn() ? (G.af_cc || []).filter(r => ccSel(r[2])).map(r => [r[0], r[1], r[3], r[4]]) : (G.af || []))
+  .filter(r => inR(r[0]) && (os ? r[1] === os : osOk(r[1])));
 function afK(rows, k) { const cut = shift(M.obs_rev, -k), mr = rows.filter(r => r[0] <= cut), c = sum(mr, r => r[2]); return {v: c > 0 ? sum(mr, r => r[3][k]) / c : null, cost: c}; }
 const mainK = (AFR, U, k) => hasAll() ? afK(AFR, k) : roasK(U, k);
 // 오가닉 원시가 없는 설치일(meta.organic_from 전 · None = 전부)이 기간에 걸치면 안내 — 그 설치일의 오가닉 포함은 광고 유저 매출(ua.build)
@@ -299,12 +351,19 @@ const at = (a, k) => (a && k < a.length ? a[k] : 0) || 0;
 function renderS1() {
   const U = uaRows(), n = sum(U, r => r.n), cost = sum(U, r => r.cost);
   const MR = masterRows(), paid = MR.filter(r => r[2] !== "Organic");
-  const clk = sum(paid, r => r[4]), minst = sum(paid, r => r[5]), org = sum(MR.filter(r => r[2] === "Organic"), r => r[5]), allI = sum(MR, r => r[5]);
+  const clk = sum(paid, r => r[4]), minst = sum(paid, r => r[5]);
+  let org = sum(MR.filter(r => r[2] === "Organic"), r => r[5]), allI = sum(MR, r => r[5]);
+  const cf = ccOn();
+  if (cf) {     // 국가 필터 중 오가닉 비중 = 국가별 Master 오가닉 설치(morg) ÷ (그것 + 국가별 Master 논오가닉 설치), Master 설치 도착일만
+    const okd = r => inR(r[0]) && osOk(r[1]) && OK.has(r[0] + "|" + r[1]) && ccSel(r[2]);
+    org = sum((G.morg || []).filter(okd), r => r[3]); allI = org + sum(G.geo.filter(okd), r => r[5]);
+  }
   let h = `<div class="tiles">`
     + tile("광고비", fmt.usd(cost, 0), `설치일 ${days(U)}일`, "ua", {tip: "Master API 광고비"})
     + tile("설치", fmt.n(n), "", "ua", {tip: "원시 설치 리포트(논오가닉)"})
     + tile("CPI", fmt.usd(ratio(cost, n)), "", "ua", {tip: "광고비 ÷ 설치"})
-    + tile("CVR (클릭 → 설치)", fmt.p(ratio(minst, clk)), `Master 클릭 ${fmt.n(clk)}`, "ref", {tip: "Master 설치 ÷ Master 클릭 · AF 귀속 클릭 기준"})
+    + (cf ? tile("CVR (클릭 → 설치)", "–", "", "ref", {tip: NOCLICK})
+          : tile("CVR (클릭 → 설치)", fmt.p(ratio(minst, clk)), `Master 클릭 ${fmt.n(clk)}`, "ref", {tip: "Master 설치 ÷ Master 클릭 · AF 귀속 클릭 기준"}))
     + tile("오가닉 비중", fmt.p(ratio(org, allI)), `Master 설치 ${fmt.n(allI)} 중 Organic ${fmt.n(org)}`, "new")
     + `</div>`;
   // 국가별 CPI·잔존·ROAS — 광고비 큰 15개국 + 기타. 체크를 끈 국가는 '전체' 줄과 광고비 비중에서 뺀다(2026-12-08 팀장님 요청)
@@ -322,7 +381,11 @@ function renderS1() {
   }
   const all = [...byC].sort((a, b) => b[1].cost - a[1].cost), top = all.slice(0, 15), rest = all.slice(15);
   const off = geoOff(), isOn = ([cc]) => !off.has(cc);
-  geoAll = all.map(([cc]) => cc);
+  // '기타' 체크 구성원 — 국가 칸 게임은 국가 전체 중 상위 15개국 밖 전부(광고비 표에 없는 오가닉 전용 국가·(none) 포함), 그 밖 게임은 이 표의 나머지.
+  // '전체' 체크 = 국가 칸 게임은 국가 전체, 그 밖 게임은 이 표의 국가
+  const topSet = new Set(top.map(([cc]) => cc));
+  const restCodes = CAP.cc ? [...ccUniverse()].filter(cc => !topSet.has(cc)).sort() : rest.map(([cc]) => cc);
+  geoAll = CAP.cc ? [...ccUniverse()] : all.map(([cc]) => cc);
   const add = (xs) => xs.reduce((a, [, x]) => { for (const k in x) a[k] += x[k]; return a; }, Z());
   const sel = all.filter(isOn), tot = add(sel), nOff = all.length - sel.length, maxc = top.length ? top[0][1].cost : 0;
   const cret = (x, k) => fmt.p(ratio(x["a" + k], x["m" + k]));
@@ -330,10 +393,11 @@ function renderS1() {
   const box = (ccs, on, label, mixed) => `<label class="gsel"><input type="checkbox" data-geo="${esc(ccs.join(","))}"${on ? " checked" : ""}${mixed ? " data-mixed" : ""}> ${label}</label>`;
   const crow = (name, x, on) => [name, fmt.usd(x.cost, 0) + bar(x.cost, maxc), fmt.n(x.n), fmt.usd(ratio(x.cost, x.n)),
     cret(x, 1), cret(x, 3), cret(x, 7), croas(x, 0), croas(x, 1), croas(x, 3), croas(x, 7), on ? fmt.p(ratio(x.cost, tot.cost)) : "–"];
-  const restOn = rest.filter(isOn).length;
+  const restOn = restCodes.filter(cc => !off.has(cc)).length, restRow = restCodes.length > 0;
+  const restBox = box(restCodes, restOn === restCodes.length, `기타 ${restCodes.length}개국`, restOn > 0 && restOn < restCodes.length).replace("<input ", "<input data-rest ");
   const body = [...top.map(([cc, x]) => crow(box([cc], !off.has(cc), esc(cc)), x, !off.has(cc))),
-    ...(rest.length ? [crow(box(rest.map(([cc]) => cc), restOn === rest.length, `기타 ${rest.length}개국`, restOn > 0 && restOn < rest.length), add(restOn ? rest.filter(isOn) : rest), restOn > 0)] : [])];
-  const rcls = [...top.map(([cc]) => off.has(cc) ? "off" : ""), ...(rest.length ? [restOn ? "" : "off"] : [])];
+    ...(restRow ? [crow(restBox, add(restOn ? rest.filter(isOn) : rest), restOn > 0)] : [])];
+  const rcls = [...top.map(([cc]) => off.has(cc) ? "off" : ""), ...(restRow ? [restOn ? "" : "off"] : [])];
   const totName = box(["*"], !nOff, nOff ? `선택 ${sel.length}개국 <span class="muted">${nOff}개국 제외</span>` : "전체", nOff > 0 && sel.length > 0);
   const geoT = !CAP.geo ? empty("이 게임은 국가별 광고비(Master geo)를 아직 받지 않았다")
     : all.length ? table(["국가", "광고비", "설치", "CPI", "D1 잔존", "D3 잔존", "D7 잔존", "D0 ROAS", "D1 ROAS", "D3 ROAS", "D7 ROAS", "광고비 비중"],
@@ -344,12 +408,16 @@ function renderS1() {
   for (const r of U) { let x = byM.get(r.m); if (!x) byM.set(r.m, x = {rows: []}); x.rows.push(r); }
   const mc = new Map(); for (const r of paid) { const x = mc.get(r[2]) || [0, 0]; x[0] += r[4]; x[1] += r[5]; mc.set(r[2], x); }
   const mrows = [...byM].map(([m, x]) => { const nn = sum(x.rows, r => r.n), cc = sum(x.rows, r => r.cost), R7 = roasK(x.rows, 7), k = mc.get(m) || [0, 0];
-    return [cc, [esc(m), fmt.usd(cc, 0), fmt.n(nn), fmt.usd(ratio(cc, nn)), fmt.p(R7.v), fmt.n(k[0]), fmt.p(ratio(k[1], k[0]))]]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    return [cc, [esc(m), fmt.usd(cc, 0), fmt.n(nn), fmt.usd(ratio(cc, nn)), fmt.p(R7.v), cf ? "–" : fmt.n(k[0]), cf ? "–" : fmt.p(ratio(k[1], k[0]))]]; }).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  const geoHow = CAP.cc ? "체크한 국가로 탭 전체를 다시 계산" : "체크를 끄면 그 국가를 '전체' 줄에서 뺀다";
+  const geoFoot = CAP.cc
+    ? "국가 체크는 KPI 탭 전체(Ⅰ~Ⅴ)에 걸린다 — 끈 국가가 없으면 기존 칸, 있으면 국가별 칸에서 켠 국가만. 광고비 표에 없는 국가(오가닉 활동만 있는 국가·국가 빈 행)는 '기타' 에 묶인다. CVR 은 국가별 클릭을 받지 않아 국가 필터 중 '–'."
+    : "국가 체크는 이 표의 '전체' 줄·광고비 비중만 바꾸고 위 타일·다른 표는 그대로다.";
   h += `<div class="grid">`
-    + card(`국가별 CPI · 잔존 · ROAS ${src("new")} <span class="muted">광고비 = Master API 국가별(geo) · 설치 = 원시 설치 리포트의 국가 · ROAS = ${PAID} · 체크를 끄면 그 국가를 '전체' 줄에서 뺀다</span>`, geoT, "full",
-        "Dk 잔존 = 설치 k일째에 인앱 이벤트 1건 이상(UA 보드 잔존 정의), k일째까지 이벤트 관측이 끝난 설치일만 · Dk ROAS = 설치 후 k일째까지 누적 매출 ÷ 광고비, k일째까지 매출 관측이 끝난 설치일만(칸마다 모인 설치일이 다르다), 광고 유저 매출만(국가·매체로는 오가닉 매출을 나눌 수 없다). 국가 체크는 이 표의 '전체' 줄·광고비 비중만 바꾸고 위 타일·다른 표는 그대로다. KR 은 광고비만 있고 설치가 0 — 설치에서 KR 을 빼는 규칙(사내 테스트) 때문이며, 그 광고비는 UA 보드 광고비에도 들어 있다.")
+    + card(`국가별 CPI · 잔존 · ROAS ${src("new")} <span class="muted">광고비 = Master API 국가별(geo) · 설치 = 원시 설치 리포트의 국가 · ROAS = ${PAID} · ${geoHow}</span>`, geoT, "full",
+        `Dk 잔존 = 설치 k일째에 인앱 이벤트 1건 이상(UA 보드 잔존 정의), k일째까지 이벤트 관측이 끝난 설치일만 · Dk ROAS = 설치 후 k일째까지 누적 매출 ÷ 광고비, k일째까지 매출 관측이 끝난 설치일만(칸마다 모인 설치일이 다르다), 광고 유저 매출만(국가·매체로는 오가닉 매출을 나눌 수 없다). ${geoFoot} KR 은 광고비만 있고 설치가 0 — 설치에서 KR 을 빼는 규칙(사내 테스트) 때문이며, 그 광고비는 UA 보드 광고비에도 들어 있다.`)
     + card(`매체별 CPI · CVR ${src("ua")} <span class="muted">CVR 은 Master 설치 도착일만</span>`, mrows.length ? table(["매체", "광고비", "설치", "CPI", `D7 ROAS <span class="muted">${PAID}</span>`, "Master 클릭", "CVR(참고)"], mrows) : empty("선택한 기간에 UA 설치 없음"), "",
-        "Master 노출·클릭은 광고 네트워크가 AF 에 넘긴 귀속 이벤트라 실제 광고 노출이 아니다(CTR 이 58~105% 로 나옴) — CVR 은 참고만.")
+        "Master 노출·클릭은 광고 네트워크가 AF 에 넘긴 귀속 이벤트라 실제 광고 노출이 아니다(CTR 이 58~105% 로 나옴) — CVR 은 참고만." + (cf ? " 국가 필터 중 Master 클릭·CVR 은 '–' — " + NOCLICK + "." : ""))
     + `</div>`;
   h += missFor("s1", [["LTV 예측 변수", "Ⅴ 'LTV 입력값' 표(잔존·ARPDAU·누적 ARPU — 예측 모델은 없음)"]]);
   $("b1").innerHTML = h;
@@ -365,7 +433,8 @@ function renderS2() {
   // 세션 분모 = af_app_opened 를 보낸 유저 — sf 는 이 이벤트가 계측 빌드(1.5.2)부터라 활동 유저로 나누면 롤아웃 초기가 0 으로 떨어진다(09-11 iOS 세션 유저 1명)
   const ses = ratio(sum(A, r => r.ses), sum(A, r => r.ses_u));
   const rt = A.reduce((a, r) => { for (const b in r.retry || {}) { a[0] += r.retry[b][0]; a[1] += r.retry[b][1]; } return a; }, [0, 0]);
-  const T = (k, X) => tile(`D${k} 잔존`, fmt.p(X.v), X.n ? `코호트 ${fmt.n(X.n)}명` : "성숙한 코호트 없음", "gen", {tip: `설치 +${k}일에 af_login 한 비율 · 코호트 = 설치 당일 af_login`});
+  const gw = genWhy();     // 국가 필터 중 국가별 일반 코호트가 없으면 일반 정의 칸은 '–' + 사유
+  const T = (k, X) => tile(`D${k} 잔존`, fmt.p(X.v), X.n ? `코호트 ${fmt.n(X.n)}명` : (gw || "성숙한 코호트 없음"), "gen", {tip: `설치 +${k}일에 af_login 한 비율 · 코호트 = 설치 당일 af_login`});
   let h = `<div class="tiles">` + T(1, ret(1)) + T(7, ret(7)) + T(28, ret(28))
     + tile("인게임 진입률", fmt.p(entry.v), `UA 설치 ${fmt.n(entry.n)}명`, "new", {tip: "UA 설치 중 설치 당일 af_login(로그인 완료)"})
     + tile("튜토리얼 완료율 (근사)", fmt.p(clr0.v), `UA 설치 ${fmt.n(clr0.n)}명`, "new", {tip: "D0 첫 클리어로 근사 — UA 설치 중 설치 당일 1레벨 이상 클리어"})
@@ -375,10 +444,10 @@ function renderS2() {
     + `</div>`;
   // 잔존 커브(일반) · 목표 레벨 도달(일반) · 세션 일별(새로 계산)
   const ks = Array.from({length: 28}, (_, i) => i + 1), rc = ks.map(k => ret(k));
-  const curve = R.length ? lineChart([{name: "잔존", color: "var(--c1)", points: rc.map(x => x.v), tips: rc.map(x => `코호트 ${fmt.n(x.n)}명`)}], {labels: ks.map(k => "D" + k), yfmt: v => fmt.p(v), title: "잔존 커브"}) : empty("일반 지표 산출이 없음");
+  const curve = R.length ? lineChart([{name: "잔존", color: "var(--c1)", points: rc.map(x => x.v), tips: rc.map(x => `코호트 ${fmt.n(x.n)}명`)}], {labels: ks.map(k => "D" + k), yfmt: v => fmt.p(v), title: "잔존 커브"}) : empty(gw || "일반 지표 산출이 없음");
   const marks = (G.gen && G.gen.lv_marks) || [], LK = [0, 1, 3, 7, 14, 28];
   const reach = (m, k) => genK(R, k, (r, k) => at((r.lv || {})[m], k), r => r.n);
-  const lvT = marks.length ? table(["도달 레벨", ...LK.map(k => "D" + k)], marks.map(m => [`LV ${m}+`, ...LK.map(k => fmt.p(reach(String(m), k).v))])) : empty("일반 지표 산출이 없음");
+  const lvT = gw ? empty(gw) : marks.length ? table(["도달 레벨", ...LK.map(k => "D" + k)], marks.map(m => [`LV ${m}+`, ...LK.map(k => fmt.p(reach(String(m), k).v))])) : empty("일반 지표 산출이 없음");
   const AD = [...new Set(A.map(r => r.d))].sort(), byD = d => A.filter(r => r.d === d);
   // 세션 유저 10명 미만인 날(sf 계측 빌드 첫날 iOS 1명 · cl Android 출시 전 2~4명)은 점을 그리지 않는다 — 몇 명의 값이 선을 끌어내린다.
   // 처음엔 100명이었으나 작은 게임(co·mc 하루 25~65명)에서 날짜가 통째로 비어 10명으로(2026-11-01 실측)
@@ -411,19 +480,156 @@ function fmtAgg(A) {
   for (const r of A) { if (!r.fmt) continue; act += r.act; for (const k in r.fmt) { const x = f[k] || (f[k] = [0, 0, 0]); x[0] += r.fmt[k][0]; x[1] += r.fmt[k][1]; x[2] += r.fmt[k][2]; } }
   return {f, act};
 }
+// ── 날짜별 창(2026-12-10) — 항목 하나의 날짜별 그래프 + 표. 하루 값 = 그 타일·카드의 기간 식을 그날 칸에 적용한 것.
+//    날짜 = 위 기간 칩 안(활동 지표 = 활동일, 설치 코호트 지표 = 설치일). 국가 필터·OS 는 칸 조회 함수가 그대로 건다.
+//    표는 최근 날짜가 위, 분모(활동 유저·설치) 칸을 늘 보인다. 그래프는 분모 DAY_MIN 미만인 날 점을 찍지 않는다(세션 일별 그래프와 같은 규칙).
+const DAY = {}, DAY_MIN = 10, DAY_TOP = 8, DAY_LINES = 5;
+const PAL = ["var(--c1)", "var(--c3)", "var(--c2)", "var(--c4)", "var(--ink-3)"];
+const dLab = d => d.slice(5);
+const actDates = (A, fmtOnly) => [...new Set(A.filter(r => !fmtOnly || r.fmt).map(r => r.d))].sort();
+const onDay = (A, d, fmtOnly) => A.filter(r => r.d === d && (!fmtOnly || r.fmt));
+const fx = (r, k, i) => at(((r.fmt || {})[k]), i);
+const bandSum = rs => { const t = [0, 0, 0, 0]; for (const r of rs) for (const b in r.band || {}) r.band[b].forEach((v, i) => t[i] += v); return t; };
+// 하루 값 하나 — o: {dates, rowsOf(d), name, denName, den(rs), val(rs), cols: [[머리, rs => 글자]], vfmt, extra?(series 추가)}
+function dayLine(o) {
+  const V = o.dates.map(d => { const rs = o.rowsOf(d); return {d, rs, den: o.den(rs), v: o.val(rs)}; });
+  const series = [{name: o.name, color: "var(--c1)", points: V.map(x => x.den < DAY_MIN ? null : x.v), tips: V.map(x => `${o.denName} ${fmt.n(x.den)}`)}];
+  if (o.extra) series.push(...o.extra(V));
+  return {labels: V.map(x => dLab(x.d)), series, yfmt: o.vfmt, head: ["날짜", o.denName, ...o.cols.map(c => c[0]), o.name],
+          rows: V.map(x => [dLab(x.d), fmt.n(x.den), ...o.cols.map(c => c[1](x.rs, x)), o.show ? o.show(x) : o.vfmt(x.v)]).reverse()};
+}
+// 날짜 × 항목 — o: {dates, rowsOf, denName, den, cats(기간 순서대로), label(k), part(rs, k) → 재료 배열, total(rs) → 그날 합, metrics: [[키, 라벨, (재료, 합) → 값, 값 글자]]}
+function dayMatrix(o, metric) {
+  const top = o.cats.slice(0, DAY_TOP), restK = o.cats.slice(DAY_TOP), cols = [...top, ...(restK.length ? ["\u0000기타"] : [])];
+  const m = o.metrics.find(x => x[0] === metric) || o.metrics[0];
+  const add = (a, b) => a.map((v, i) => v + (b[i] || 0));
+  const cell = (rs, c) => c === "\u0000기타" ? restK.map(k => o.part(rs, k)).reduce(add) : o.part(rs, c);
+  const lab = c => c === "\u0000기타" ? `기타 ${restK.length}` : o.label(c);
+  const V = o.dates.map(d => { const rs = o.rowsOf(d), t = o.total(rs); return {d, den: o.den(rs), vals: cols.map(c => m[2](cell(rs, c), t))}; });
+  return {labels: V.map(x => dLab(x.d)), yfmt: m[3], metrics: o.metrics.map(x => [x[0], x[1]]), metric: m[0],
+          series: cols.slice(0, DAY_LINES).map((c, i) => ({name: lab(c), color: PAL[i], points: V.map(x => x.den < DAY_MIN ? null : x.vals[i])})),
+          head: ["날짜", o.denName, ...cols.map(lab)], rows: V.map(x => [dLab(x.d), fmt.n(x.den), ...x.vals.map(m[3])]).reverse()};
+}
+// Ⅲ 게임 플레이
+DAY.watch = {title: "광고 시청 수", axis: "act", make: () => { const A = actRows();
+  return dayLine({dates: actDates(A, true), rowsOf: d => onDay(A, d, true), name: "시청 수", denName: "활동 유저", den: rs => sum(rs, r => r.act),
+    val: rs => ratio(sum(rs, r => fx(r, "rewarded", 0) + fx(r, "interstitial", 0)), sum(rs, r => r.act)), vfmt: v => fmt.f(v, 2),
+    cols: [["리워드 노출", rs => fmt.n(sum(rs, r => fx(r, "rewarded", 0)))], ["전면 노출", rs => fmt.n(sum(rs, r => fx(r, "interstitial", 0)))]]}); }};
+for (const [k, nm] of [["rewarded", "리워드"], ["interstitial", "전면"], ["banner", "배너"]])
+  DAY["share:" + k] = {title: `${nm} 매출 비중`, axis: "act", make: () => { const A = actRows(), adRev = rs => sum(rs, r => Object.values(r.fmt || {}).reduce((a, x) => a + x[1], 0));
+    return dayLine({dates: actDates(A, true), rowsOf: d => onDay(A, d, true), name: "비중", denName: "활동 유저", den: rs => sum(rs, r => r.act),
+      val: rs => ratio(sum(rs, r => fx(r, k, 1)), adRev(rs)), vfmt: v => fmt.p(v),
+      cols: [[`${nm} 매출`, rs => fmt.usd(sum(rs, r => fx(r, k, 1)))], ["광고 매출", rs => fmt.usd(adRev(rs))]]}); }};
+DAY.fail = {title: "레벨 실패율", axis: "act", make: () => { const A = actRows();
+  return dayLine({dates: actDates(A), rowsOf: d => onDay(A, d), name: "실패율", denName: "활동 유저", den: rs => sum(rs, r => r.act),
+    val: rs => { const t = bandSum(rs); return ratio(t[3], t[0] + t[3]); }, vfmt: v => fmt.p(v),
+    cols: [["클리어", rs => fmt.n(bandSum(rs)[0])], ["실패", rs => fmt.n(bandSum(rs)[3])]]}); }};
+DAY.attempt = {title: "평균 시도 / 클리어", axis: "act", make: () => { const A = actRows();
+  return dayLine({dates: actDates(A), rowsOf: d => onDay(A, d), name: "평균 시도", denName: "활동 유저", den: rs => sum(rs, r => r.act),
+    val: rs => { const t = bandSum(rs); return ratio(t[1], t[2]); }, vfmt: v => fmt.f(v, 2),
+    cols: [["클리어(시도 번호 있음)", rs => fmt.n(bandSum(rs)[2])]]}); }};
+// 광고 종류별 — 열 순서는 카드의 형식 표와 같게(리워드·전면·배너·기타)
+DAY.fmt = {title: "광고 종류별", axis: "act", make: metric => { const A = actRows(), AA = A.filter(r => r.fmt);
+  const cats = ["rewarded", "interstitial", "banner", "other"].filter(k => AA.some(r => r.fmt[k]));
+  return dayMatrix({dates: actDates(A, true), rowsOf: d => onDay(A, d, true), denName: "활동 유저", den: rs => sum(rs, r => r.act), cats, label: k => FMTN[k] || k,
+    part: (rs, k) => [0, 1, 2].map(i => sum(rs, r => fx(r, k, i))),
+    total: rs => ({act: sum(rs, r => r.act), rev: sum(rs, r => Object.values(r.fmt || {}).reduce((a, x) => a + x[1], 0))}),
+    metrics: [["imps", "노출", p => p[0], v => fmt.n(v)], ["per", "노출 ÷ 활동", (p, t) => ratio(p[0], t.act), v => fmt.f(v, 2)],
+              ["users", "시청 유저 비율", (p, t) => ratio(p[2], t.act), v => fmt.p(v)], ["rev", "매출", p => p[1], v => fmt.usd(v)],
+              ["ecpm", "eCPM", p => ratio(p[1] * 1000, p[0]), v => fmt.usd(v)], ["share", "매출 비중", (p, t) => ratio(p[1], t.rev), v => fmt.p(v)]]}, metric); }};
+// 레벨 구간별 — 열 = 구간 순서. 재료 = [클리어, 시도 번호 합, 시도 번호 있는 클리어, 실패, 재도전 표본 실패, 그중 재도전]
+DAY.band = {title: "레벨 구간별", axis: "act", make: metric => { const A = actRows(), B = M.bands;
+  const cats = [...new Set(A.flatMap(r => Object.keys(r.band || {})))].sort((a, b) => a - b);
+  const bl = b => { const [lo, hi] = B[+b] || [b, b]; return hi == null ? `LV ${lo}+` : `LV ${lo}–${hi}`; };
+  return dayMatrix({dates: actDates(A), rowsOf: d => onDay(A, d), denName: "활동 유저", den: rs => sum(rs, r => r.act), cats, label: bl,
+    part: (rs, b) => { const t = [0, 0, 0, 0, 0, 0]; for (const r of rs) { (r.band[b] || []).forEach((v, i) => t[i] += v); const x = (r.retry || {})[b]; if (x) { t[4] += x[0]; t[5] += x[1]; } } return t; },
+    total: () => null,
+    metrics: [["clr", "클리어", p => p[0], v => fmt.n(v)], ["att", "평균 시도", p => ratio(p[1], p[2]), v => fmt.f(v, 2)],
+              ...(CAP.fail ? [["fail", "실패율", p => ratio(p[3], p[0] + p[3]), v => fmt.p(v)], ["retry", "재도전율(표본)", p => ratio(p[5], p[4]), v => fmt.p(v)]] : [])]}, metric); }};
+
+// Ⅳ 수익화
+const adRevOf = rs => sum(rs, r => Object.values(r.fmt || {}).reduce((a, x) => a + x[1], 0));
+const actDay = (title, o) => ({title, axis: "act", make: () => { const A = actRows();
+  return dayLine(Object.assign({dates: actDates(A, o.fmtOnly), rowsOf: d => onDay(A, d, o.fmtOnly), denName: "활동 유저", den: rs => sum(rs, r => r.act)}, o)); }});
+DAY.arpdau = actDay("ARPDAU", {fmtOnly: true, name: "ARPDAU", val: rs => ratio(sum(rs, r => r.iap) + adRevOf(rs), sum(rs, r => r.act)), vfmt: v => fmt.usd(v, 3),
+  cols: [["IAP", rs => fmt.usd(sum(rs, r => r.iap))], ["광고", rs => fmt.usd(adRevOf(rs))]]});
+DAY.payrate = actDay("일 결제율", {name: "결제율", val: rs => ratio(sum(rs, r => r.payers), sum(rs, r => r.act)), vfmt: v => fmt.p(v, 2),
+  cols: [["결제자", rs => fmt.n(sum(rs, r => r.payers))]]});
+DAY.iap = actDay("IAP 비중", {fmtOnly: true, name: "IAP 비중", val: rs => ratio(sum(rs, r => r.iap), sum(rs, r => r.iap) + adRevOf(rs)), vfmt: v => fmt.p(v),
+  cols: [["IAP", rs => fmt.usd(sum(rs, r => r.iap))], ["광고", rs => fmt.usd(adRevOf(rs))]]});
+DAY.iaa = actDay("IAA 비중", {fmtOnly: true, name: "IAA 비중", val: rs => ratio(adRevOf(rs), sum(rs, r => r.iap) + adRevOf(rs)), vfmt: v => fmt.p(v),
+  cols: [["IAP", rs => fmt.usd(sum(rs, r => r.iap))], ["광고", rs => fmt.usd(adRevOf(rs))]]});
+const noadOf = rs => sum(rs, r => Object.entries(r.sku || {}).filter(([k]) => /noad/.test(k)).reduce((a, [, x]) => a + x[1], 0));
+DAY.noad = actDay("광고제거 상품 비중", {name: "비중", val: rs => ratio(noadOf(rs), sum(rs, r => r.iap)), vfmt: v => fmt.p(v),
+  cols: [["noad 계열 매출", rs => fmt.usd(noadOf(rs))], ["IAP", rs => fmt.usd(sum(rs, r => r.iap))]]});
+// 설치일별 ROAS — 그 Dk 까지 매출 관측이 끝난 설치일만 값(타일·ROAS 커브와 같은 성숙 규칙), 아니면 '관측 전'. 기본 = 오가닉 포함, 회색 = 광고 유저만
+for (const k of [0, 1, 7, 28]) DAY["roas:" + k] = {title: `D${k} ROAS`, axis: "inst", make: () => {
+  const U = uaRows(), AFR = afRows(), cut = shift(M.obs_rev, -k), all = hasAll(), ok = d => d <= cut;
+  const uOf = d => U.filter(r => r.d === d), aOf = d => AFR.filter(r => r[0] === d);
+  const paidV = d => { const rs = uOf(d), c = sum(rs, r => r.cost); return ok(d) && c > 0 ? sum(rs, r => r.rev[k]) / c : null; };
+  const allV = d => { const rs = aOf(d), c = sum(rs, r => r[2]); return ok(d) && c > 0 ? sum(rs, r => r[3][k]) / c : null; };
+  const pShow = d => ok(d) ? fmt.p(paidV(d)) : "관측 전";
+  return dayLine({dates: [...new Set([...U.map(r => r.d), ...AFR.map(r => r[0])])].sort(), rowsOf: d => d, name: all ? ALL : PAID, denName: "설치",
+    den: d => sum(uOf(d), r => r.n), val: d => all ? allV(d) : paidV(d), vfmt: v => fmt.p(v), show: x => ok(x.d) ? fmt.p(x.v) : "관측 전",
+    cols: [["광고비", d => fmt.usd(sum(uOf(d), r => r.cost), 0)], ...(all ? [[PAID, pShow]] : [])],
+    extra: all ? V => [{name: `${PAID} — 참고`, color: "var(--ink-3)", points: V.map(x => x.den < DAY_MIN ? null : paidV(x.d))}] : null}); }};
+// 설치일별 D7 결제 전환·ARPPU — 일반 코호트(설치 당일 af_login), 설치 후 7일까지 인앱 관측이 끝난 설치일만
+const genDay = (title, o) => ({title, axis: "inst", make: () => {
+  const gw = genWhy(); if (gw || !G.gen) return {labels: [], none: gw || "일반 지표 산출이 없음"};
+  const R = genRows(), cut = shift(G.gen.last, -7), ok = d => d <= cut, rOf = d => R.filter(r => r.d === d);
+  // 성숙 전 설치일은 값 '관측 전'·재료 칸 '–' — 국가별 일반 코호트는 관측 끝까지만 실려 그 뒤 칸을 읽으면 0 이 된다(최종 리뷰)
+  return dayLine(Object.assign({dates: [...new Set(R.map(r => r.d))].sort(), rowsOf: rOf, denName: "코호트", den: rs => sum(rs, r => r.n),
+    show: x => ok(x.d) ? o.vfmt(x.v) : "관측 전"}, o, {val: rs => rs.length && ok(rs[0].d) ? o.val(rs) : null,
+    cols: o.cols.map(([h, f]) => [h, (rs, x) => ok(x.d) ? f(rs) : "–"])})); }});
+DAY.pay7 = genDay("D7 결제 전환", {name: "결제 전환", val: rs => ratio(sum(rs, r => at(r.pay, 7)), sum(rs, r => r.n)), vfmt: v => fmt.p(v, 2),
+  cols: [["D7 결제자", rs => fmt.n(sum(rs, r => at(r.pay, 7)))]]});
+DAY.arppu7 = genDay("D7 ARPPU", {name: "ARPPU", val: rs => ratio(sum(rs, r => at(r.iap, 7)), sum(rs, r => at(r.pay, 7))), vfmt: v => fmt.usd(v),
+  cols: [["D7 결제자", rs => fmt.n(sum(rs, r => at(r.pay, 7)))], ["D7 IAP", rs => fmt.usd(sum(rs, r => at(r.iap, 7)))]]});
+// 날짜 × 항목 — 상품·배치는 기간 합 큰 순, 경과일은 구간 순
+const sumDict = (rs, key) => { const t = {}; for (const r of rs) for (const k in r[key] || {}) { const x = t[k] || (t[k] = [0, 0]); x[0] += r[key][k][0]; x[1] += r[key][k][1]; } return t; };
+const byRev = t => Object.keys(t).sort((a, b) => t[b][1] - t[a][1]);
+const part2 = key => (rs, k) => [0, 1].map(i => sum(rs, r => at(((r[key] || {})[k]), i)));
+const AD_METRICS = [["imps", "노출", p => p[0], v => fmt.n(v)], ["rev", "매출", p => p[1], v => fmt.usd(v)], ["ecpm", "eCPM", p => ratio(p[1] * 1000, p[0]), v => fmt.usd(v)],
+                    ["share", "매출 비중", (p, t) => ratio(p[1], t), v => fmt.p(v)]];
+DAY.sku = {title: "상품별 구매", axis: "act", make: metric => { const A = actRows();
+  return dayMatrix({dates: actDates(A), rowsOf: d => onDay(A, d), denName: "활동 유저", den: rs => sum(rs, r => r.act), cats: byRev(sumDict(A, "sku")), label: k => esc(k),
+    part: part2("sku"), total: rs => sum(rs, r => r.iap),
+    metrics: [["buys", "구매 수", p => p[0], v => fmt.n(v)], ["rev", "매출", p => p[1], v => fmt.usd(v)], ["share", "매출 비중", (p, t) => ratio(p[1], t), v => fmt.p(v)]]}, metric); }};
+DAY.pl = {title: "광고 시청 타이밍별 매출 — 배치", axis: "act", make: metric => { const A = actRows().filter(r => r.fmt);
+  return dayMatrix({dates: actDates(A, true), rowsOf: d => onDay(A, d, true), denName: "활동 유저", den: rs => sum(rs, r => r.act), cats: byRev(sumDict(A, "pl")),
+    label: k => esc(k === "(빈칸)" ? "(빈칸 — 배너)" : k), part: part2("pl"), total: adRevOf, metrics: AD_METRICS}, metric); }};
+DAY.dsi = {title: "광고 시청 타이밍별 매출 — 설치 후 경과일", axis: "act", make: metric => { const A = actRows().filter(r => r.fmt), E = M.dsi_edges;
+  const dl = i => i === E.length - 1 ? `D${E[i]}+` : (E[i + 1] - 1 === E[i] ? `D${E[i]}` : `D${E[i]}–${E[i + 1] - 1}`);
+  return dayMatrix({dates: actDates(A, true), rowsOf: d => onDay(A, d, true), denName: "활동 유저", den: rs => sum(rs, r => r.act),
+    cats: Object.keys(sumDict(A, "dsi")).sort((a, b) => a - b), label: k => dl(+k), part: part2("dsi"), total: adRevOf, metrics: AD_METRICS}, metric); }};
+
+function openDay(key, metric) {
+  const E = DAY[key], dlg = $("daymodal"); if (!E) return;
+  const o = E.make(metric), axis = E.axis === "inst" ? "설치일별" : "활동일별";
+  const seg = o.metrics ? `<span class="seg" id="dayseg">${o.metrics.map(([k, n]) => `<button type="button" data-m="${k}" class="${o.metric === k ? "on" : ""}">${esc(n)}</button>`).join("")}</span>` : "";
+  const n = o.labels.length, step = Math.max(1, Math.ceil(n / 12));
+  const body = n ? lineChart(o.series, {labels: o.labels, yfmt: o.yfmt, title: E.title, none: "그래프에 찍을 날이 없음(분모 " + DAY_MIN + " 미만)", xshow: i => i === n - 1 || (i % step === 0 && n - 1 - i >= step)})
+      + table(o.head, o.rows) : empty(o.none || "선택한 기간에 날짜별 값이 없음");
+  dlg.innerHTML = `<div class="mh"><b>${esc(E.title)} — ${axis}</b><span class="muted small">기간 ${st.from}~${st.to} · ${st.os === "all" ? "OS 전체" : OSN[st.os] || st.os} · ${esc(ccLabel())}</span>${seg}<button type="button" class="dayx" aria-label="닫기">닫기 ✕</button></div>`
+    + `<div class="mb">${o.note ? `<div class="muted small">${o.note}</div>` : ""}${body}</div>`;
+  dlg.querySelector(".dayx").addEventListener("click", () => dlg.close());
+  dlg.querySelectorAll("#dayseg button").forEach(b => b.addEventListener("click", () => openDay(key, b.dataset.m)));
+  if (!dlg.open) dlg.showModal();
+}
+
 function renderS3() {
   const A = actRows(), F = fmtAgg(A), B = M.bands;
   const watch = (at(F.f.rewarded, 0) + at(F.f.interstitial, 0)), revAll = Object.values(F.f).reduce((a, x) => a + x[1], 0);
   const band = {}; for (const r of A) for (const b in r.band || {}) { const x = band[b] || (band[b] = [0, 0, 0, 0, 0, 0]); r.band[b].forEach((v, i) => x[i] += v); const t = (r.retry || {})[b]; if (t) { x[4] += t[0]; x[5] += t[1]; } }
   const tb = Object.values(band).reduce((a, x) => a.map((v, i) => v + x[i]), [0, 0, 0, 0, 0, 0]);
   let h = `<div class="tiles">`
-    + tile("광고 시청 수", fmt.f(ratio(watch, F.act), 2), "", "new", {tip: "리워드 + 전면 노출 ÷ 활동 유저-일"})
-    + tile("리워드 매출 비중", fmt.p(ratio(at(F.f.rewarded, 1), revAll)), `리워드 ${fmt.usd(at(F.f.rewarded, 1), 0)} / 광고 ${fmt.usd(revAll, 0)}`, "new")
-    + tile("전면 매출 비중", fmt.p(ratio(at(F.f.interstitial, 1), revAll)), `전면 ${fmt.usd(at(F.f.interstitial, 1), 0)}`, "new")
-    + (CAP.banner ? tile("배너 매출 비중", fmt.p(ratio(at(F.f.banner, 1), revAll)), `배너 ${fmt.usd(at(F.f.banner, 1), 0)}`, "new", CAP.hiddenBanner ? {tip: "화면에 안 보이는 자동 갱신 배너"} : {})
+    + tile("광고 시청 수", fmt.f(ratio(watch, F.act), 2), "", "new", {tip: "리워드 + 전면 노출 ÷ 활동 유저-일", day: "watch"})
+    + tile("리워드 매출 비중", fmt.p(ratio(at(F.f.rewarded, 1), revAll)), `리워드 ${fmt.usd(at(F.f.rewarded, 1), 0)} / 광고 ${fmt.usd(revAll, 0)}`, "new", {day: "share:rewarded"})
+    + tile("전면 매출 비중", fmt.p(ratio(at(F.f.interstitial, 1), revAll)), `전면 ${fmt.usd(at(F.f.interstitial, 1), 0)}`, "new", {day: "share:interstitial"})
+    + (CAP.banner ? tile("배너 매출 비중", fmt.p(ratio(at(F.f.banner, 1), revAll)), `배너 ${fmt.usd(at(F.f.banner, 1), 0)}`, "new", CAP.hiddenBanner ? {tip: "화면에 안 보이는 자동 갱신 배너", day: "share:banner"} : {day: "share:banner"})
         : tile("배너 매출 비중", "–", "이 게임은 배너 광고 단위가 없다", "new"))
-    + (CAP.fail ? tile("레벨 실패율", fmt.p(ratio(tb[3], tb[0] + tb[3])), `실패 ${fmt.n(tb[3])}${CAP.partial}`, "new", {tip: "실패 ÷ (클리어 + 실패) — 이벤트 기준"}) : "")
-    + (CAP.ach ? tile("평균 시도 / 클리어", fmt.f(ratio(tb[1], tb[2]), 2), `클리어 ${fmt.n(tb[2])}${CAP.partial}`, "new", {tip: "클리어 때 attempt_count 평균"}) : "")
+    + (CAP.fail ? tile("레벨 실패율", fmt.p(ratio(tb[3], tb[0] + tb[3])), `실패 ${fmt.n(tb[3])}${CAP.partial}`, "new", {tip: "실패 ÷ (클리어 + 실패) — 이벤트 기준", day: "fail"}) : "")
+    + (CAP.ach ? tile("평균 시도 / 클리어", fmt.f(ratio(tb[1], tb[2]), 2), `클리어 ${fmt.n(tb[2])}${CAP.partial}`, "new", {tip: "클리어 때 attempt_count 평균", day: "attempt"}) : "")
     + `</div>`;
   const order = ["rewarded", "interstitial", "banner", "other"].filter(k => F.f[k]);
   const fT = order.length ? table(["형식", "노출", "노출 / 활동 유저-일", "시청 유저 비율", "매출", "eCPM", "매출 비중"],
@@ -442,12 +648,12 @@ function renderS3() {
   const wc = AD.length ? lineChart([{name: "리워드", color: "var(--c1)", points: AD.map(d => per(d, "rewarded"))}, {name: "전면", color: "var(--c3)", points: AD.map(d => per(d, "interstitial"))}],
     {labels: AD.map(d => d.slice(5)), yfmt: v => fmt.f(v, 2), title: "일별 광고 시청 수"}) : empty("선택한 기간에 광고 데이터 없음");
   h += `<div class="grid">`
-    + card(`광고 종류별 ${src("new")} <span class="muted">MAX 광고 단위 ID → 형식(게임 프로젝트 설정)</span>`, fT, "",
+    + card(`광고 종류별 ${src("new")} <span class="muted">MAX 광고 단위 ID → 형식(게임 프로젝트 설정)</span>${order.length ? dayBtn("fmt") : ""}`, fT, "",
         !CAP.banner ? "이 게임은 배너 광고 단위가 없다(전면·리워드만)."
           : CAP.hiddenBanner ? "배너는 화면에 보이지 않는데 SDK 초기화 때 생성돼 자동 갱신 노출이 잡힌다(일반 보드는 그래서 배너를 뺀다 — 이 표는 실제 매출이라 포함)."
           : "배너 포함(실제 매출).")
     + card(`일별 광고 시청 수 ${src("new")} <span class="muted">형식별 노출 ÷ 활동 유저</span>`, wc)
-    + card(`레벨 구간별 ${CAP.fail ? "실패율 · 재도전" : "클리어 · 시도"} ${src("new")} <span class="muted">af_level_achieved${CAP.fail ? " · level_fail" : ""} · attempt_count</span>`, bT, "full",
+    + card(`레벨 구간별 ${CAP.fail ? "실패율 · 재도전" : "클리어 · 시도"} ${src("new")} <span class="muted">af_level_achieved${CAP.fail ? " · level_fail" : ""} · attempt_count</span>${CAP.ach && Object.keys(band).length ? dayBtn("band") : ""}`, bT, "full",
         (CAP.fail ? `재도전율 = 실패 뒤 같은 유저·레벨에서 더 큰 attempt_count 가 관측된 비율(유저 1/${M.sample_mod} 표본, 마지막 관측일 실패 제외) — 유실 시도가 있으면 낮게 나오는 하한.`
           : CAP.ach ? "실패가 없는 게임 — 클리어 수와 클리어 때 attempt_count(재시작 포함 시도 번호) 평균만." : "")
         + (M.ach_min_version ? ` 레벨 파라미터는 ${M.ach_min_version} 부터 오는 이벤트라 그 버전 유저만 센다.` : ""))
@@ -466,14 +672,14 @@ function renderS4() {
   let h = `<div class="tiles">`
     + RK.map(([k, X, AF]) => { const V = hasAll() ? AF.v : X.v;     // 값 = 오가닉 포함, 부제 끝 = 참고 광고 유저만
         return tile(`D${k} ROAS · ${mainName()}`, fmt.p(V), (X.n ? `설치 ${fmt.n(X.n)}명 · 광고비 ${fmt.usd(X.cost, 0)}` : "매출 관측 전")
-          + (hasAll() && X.v != null ? `<br>참고 · ${PAID} ${fmt.p(X.v)}` : ""), "ua", {meter: V, hit: V >= 1}); }).join("")
-    + tile("ARPDAU", fmt.usd(ratio(iapA + iaaA, sum(AA, r => r.act)), 3), "", "new", {tip: "(IAP + 광고 전 형식) ÷ 활동 유저-일"})
-    + tile("일 결제율", fmt.p(ratio(sum(A, r => r.payers), sum(A, r => r.act)), 2), "", "new", {tip: "결제자 ÷ 활동 유저 (하루 평균)"})
-    + tile("D7 결제 전환", fmt.p(pay7.v, 2), pay7.n ? `코호트 ${fmt.n(pay7.n)}명` : "성숙한 코호트 없음", "gen", {tip: "설치 후 7일 안 첫 결제 비율"})
-    + tile("D7 ARPPU", fmt.usd(arppu7.v), "", "gen", {tip: "D7 누적 IAP ÷ D7 결제자"})
-    + tile("IAP 비중", fmt.p(ratio(iapA, iapA + iaaA)), `IAP ${fmt.usd(iapA, 0)}`, "new", {tip: "IAP ÷ (IAP + 광고) · 광고 매출이 도착한 날만"})
-    + tile("IAA 비중", fmt.p(ratio(iaaA, iapA + iaaA)), `광고 ${fmt.usd(iaaA, 0)}`, "new", {tip: "광고 ÷ (IAP + 광고) · 배너 포함"})
-    + tile("광고제거 상품 비중", fmt.p(ratio(noad, iapAll)), `noad 계열 ${fmt.usd(noad, 0)}`, "new", {tip: "IAP 중 광고제거(noad) 계열 상품 매출 비중"})
+          + (hasAll() && X.v != null ? `<br>참고 · ${PAID} ${fmt.p(X.v)}` : ""), "ua", {meter: V, hit: V >= 1, day: "roas:" + k}); }).join("")
+    + tile("ARPDAU", fmt.usd(ratio(iapA + iaaA, sum(AA, r => r.act)), 3), "", "new", {tip: "(IAP + 광고 전 형식) ÷ 활동 유저-일", day: "arpdau"})
+    + tile("일 결제율", fmt.p(ratio(sum(A, r => r.payers), sum(A, r => r.act)), 2), "", "new", {tip: "결제자 ÷ 활동 유저 (하루 평균)", day: "payrate"})
+    + tile("D7 결제 전환", fmt.p(pay7.v, 2), pay7.n ? `코호트 ${fmt.n(pay7.n)}명` : (genWhy() || "성숙한 코호트 없음"), "gen", {tip: "설치 후 7일 안 첫 결제 비율", day: "pay7"})
+    + tile("D7 ARPPU", fmt.usd(arppu7.v), genWhy() || "", "gen", {tip: "D7 누적 IAP ÷ D7 결제자", day: "arppu7"})
+    + tile("IAP 비중", fmt.p(ratio(iapA, iapA + iaaA)), `IAP ${fmt.usd(iapA, 0)}`, "new", {tip: "IAP ÷ (IAP + 광고) · 광고 매출이 도착한 날만", day: "iap"})
+    + tile("IAA 비중", fmt.p(ratio(iaaA, iapA + iaaA)), `광고 ${fmt.usd(iaaA, 0)}`, "new", {tip: "광고 ÷ (IAP + 광고) · 배너 포함", day: "iaa"})
+    + tile("광고제거 상품 비중", fmt.p(ratio(noad, iapAll)), `noad 계열 ${fmt.usd(noad, 0)}`, "new", {tip: "IAP 중 광고제거(noad) 계열 상품 매출 비중", day: "noad"})
     + `</div>`;
   const K = Array.from({length: M.roas_max + 1}, (_, k) => k), rc = K.map(k => roasK(U, k)), ac = K.map(k => afK(AFR, k));
   const roasC = lineChart(hasAll() ? [{name: `ROAS (${ALL})`, color: "var(--c1)", points: ac.map(x => x.v), tips: rc.map(x => `광고 설치 ${fmt.n(x.n)}명`)},
@@ -489,14 +695,15 @@ function renderS4() {
   const E = M.dsi_edges, dl = i => i === E.length - 1 ? `D${E[i]}+` : (E[i + 1] - 1 === E[i] ? `D${E[i]}` : `D${E[i]}–${E[i + 1] - 1}`);
   const dsT = Object.keys(ds).length ? table(["설치 후 경과일", "노출", "매출", "eCPM", "매출 비중"], Object.keys(ds).sort((a, b) => a - b).map(k => { const x = ds[k]; return [dl(+k), fmt.n(x[0]), fmt.usd(x[1], 0), fmt.usd(ratio(x[1] * 1000, x[0])), fmt.p(ratio(x[1], iaaA))]; })) : empty("선택한 기간에 광고 데이터 없음");
   const ap = K.map(k => genK(R, k, (r, k) => at(r.iap, k), (r, k) => at(r.pay, k)));
-  const apC = R.length ? lineChart([{name: "ARPPU", color: "var(--c4)", points: ap.map(x => x.v), tips: ap.map(x => `코호트 ${fmt.n(x.n)}명`)}], {labels: K.map(k => "D" + k), yfmt: v => fmt.usd(v, 0), title: "ARPPU 곡선"}) : empty("일반 지표 산출이 없음");
+  const apC = R.length ? lineChart([{name: "ARPPU", color: "var(--c4)", points: ap.map(x => x.v), tips: ap.map(x => `코호트 ${fmt.n(x.n)}명`)}], {labels: K.map(k => "D" + k), yfmt: v => fmt.usd(v, 0), title: "ARPPU 곡선"}) : empty(genWhy() || "일반 지표 산출이 없음");
+  const ccRoasNote = ccOn() && hasAll() ? " 국가가 빈 오가닉 광고 행(AF ID 없음, pc 광고 매출의 약 0.8%)은 국가 표 '기타' 에 묶여 '기타' 를 끄면 빠진다." : "";
   h += `<div class="grid">`
     + card(`ROAS 커브 D0~D28 ${src("ua")} <span class="muted">Dk 마다 k일째까지 매출 관측이 끝난 설치일만 — 점마다 모인 설치일이 다르다</span>`, roasC, "",
-        hasAll() ? `${ALL} = AppsFlyer 대시보드와 같은 계산 — 그 설치일 유저 전체(광고 + 오가닉)의 IAP × 0.7 + 광고 매출 ÷ 광고비. 회색 = 참고 · ${PAID}(광고 유저 매출만 — UA 보드 캠페인 줄과 같은 정의).` + orgNote() : "")
+        hasAll() ? `${ALL} = AppsFlyer 대시보드와 같은 계산 — 그 설치일 유저 전체(광고 + 오가닉)의 IAP × 0.7 + 광고 매출 ÷ 광고비. 회색 = 참고 · ${PAID}(광고 유저 매출만 — UA 보드 캠페인 줄과 같은 정의).` + orgNote() + ccRoasNote : "")
     + card(`구매 타이밍별 ARPPU 곡선 ${src("gen")} <span class="muted">설치 후 k일까지 누적 IAP ÷ 그때까지 결제자</span>`, apC)
-    + card(`상품별 구매 ${src("new")} <span class="muted">af_purchase 상품 ID 분류(번호 토큰 제거) · .dev. 제외</span>`, skuT)
-    + card(`광고 시청 타이밍별 매출 — 배치 ${src("new")}`, plT)
-    + card(`광고 시청 타이밍별 매출 — 설치 후 경과일 ${src("new")} <span class="muted">광고 행의 Install Time 기준</span>`, dsT)
+    + card(`상품별 구매 ${src("new")} <span class="muted">af_purchase 상품 ID 분류(번호 토큰 제거) · .dev. 제외</span>${skus.length ? dayBtn("sku") : ""}`, skuT)
+    + card(`광고 시청 타이밍별 매출 — 배치 ${src("new")}${pls.length ? dayBtn("pl") : ""}`, plT)
+    + card(`광고 시청 타이밍별 매출 — 설치 후 경과일 ${src("new")} <span class="muted">광고 행의 Install Time 기준</span>${Object.keys(ds).length ? dayBtn("dsi") : ""}`, dsT)
     + `</div>`;
   h += missFor("s4");
   $("b4").innerHTML = h;
@@ -512,7 +719,7 @@ function renderS5() {
     + tile("관측 LTV D7", fmt.usd(lv[7].v, 3), lv[7].n ? `UA 설치 ${fmt.n(lv[7].n)}명` : "매출 관측 전", "ua", {tip: "설치 후 7일까지 누적 매출 ÷ 설치"})
     + tile("관측 LTV D28", fmt.usd(lv[28].v, 3), lv[28].n ? `UA 설치 ${fmt.n(lv[28].n)}명` : "D28 성숙 설치일 없음", "ua", {tip: "설치 후 28일까지 누적 매출 ÷ 설치"})
     + tile(`Break-even Day · ${mainName()}`, be >= 0 ? `D${be}` : "미도달", be >= 0 ? `설치 ${fmt.n(rc[be].n)}명` : (lastK >= 0 ? `D${lastK} 까지 최고 ${fmt.p(Math.max(...mc.filter(x => x.v != null).map(x => x.v)))}` : "매출 관측 전"), "new", {hit: be >= 0, tip: "ROAS 100% 에 처음 닿은 설치 후 일수"})
-    + tile("D28 누적 ARPU (전체 신규)", fmt.usd(garpu[28].v, 3), garpu[28].n ? `일반 코호트 ${fmt.n(garpu[28].n)}명` : "D28 성숙 코호트 없음", "gen", {tip: "설치 후 28일까지 IAP + 광고(배너 제외) ÷ 코호트"})
+    + tile("D28 누적 ARPU (전체 신규)", fmt.usd(garpu[28].v, 3), garpu[28].n ? `일반 코호트 ${fmt.n(garpu[28].n)}명` : (genWhy() || "D28 성숙 코호트 없음"), "gen", {tip: "설치 후 28일까지 IAP + 광고(배너 제외) ÷ 코호트"})
     + `</div>`;
   const ltvC = lineChart([{name: "UA 설치 (누적 매출 ÷ 설치)", color: "var(--c1)", points: lv.map(x => x.v), tips: lv.map(x => `설치 ${fmt.n(x.n)}명`)},
     {name: "일반 코호트 (누적 ARPU)", color: "var(--c2)", points: garpu.map(x => x.v), tips: garpu.map(x => `코호트 ${fmt.n(x.n)}명`)}], {labels: K.map(k => "D" + k), yfmt: v => fmt.usd(v, 2), title: "LTV 곡선"});
@@ -525,7 +732,8 @@ function renderS5() {
   let rmBody;
   if (st.rm === "cc") {
     const byC = new Map(), c1 = shift(M.obs_ev, -1), c7 = shift(M.obs_rev, -7), e7 = shift(M.obs_ev, -7);
-    for (const r of geoRows()) { const [d, , cc, nn, c, , , , r7, a1] = r; const x = byC.get(cc) || {n: 0, cost: 0, n1: 0, a1: 0, n7: 0, c7: 0, r7: 0, m7: 0, a7: 0}; byC.set(cc, x);
+    // 국가 필터 중 = 켠 국가만(2026-12-10)
+    for (const r of geoRows().filter(r => !ccOn() || ccSel(r[2]))) { const [d, , cc, nn, c, , , , r7, a1] = r; const x = byC.get(cc) || {n: 0, cost: 0, n1: 0, a1: 0, n7: 0, c7: 0, r7: 0, m7: 0, a7: 0}; byC.set(cc, x);
       x.n += nn; x.cost += c; if (d <= c1) { x.n1 += nn; x.a1 += a1; } if (d <= c7) { x.n7 += nn; x.c7 += c; x.r7 += r7; }
       if (d <= e7 && r.length > 12) { x.m7 += nn; x.a7 += r[12]; } }    // D7 잔존 — 12-08 산출부터(옛 산출은 '–')
     const rows = [...byC].filter(([, x]) => x.n >= 30).sort((a, b) => b[1].n - a[1].n).slice(0, 15);
@@ -578,12 +786,17 @@ function drawFilters() {
   const P = [["14", "최근 14일"], ["30", "최근 30일"], ["60", "최근 60일"], ["all", "전체"]];
   const preset = st.from === LO && st.to === HI ? "all" : (P.find(([p]) => p !== "all" && st.to === HI && st.from === shift(HI, -(+p - 1))) || [""])[0];
   const os = `<span class="chip"><span class="lbl">OS</span>${[["all", "전체"], ...M.plats.map(p => [p, OSN[p] || p])].map(([p, n]) => `<button class="osb${st.os === p ? " on" : ""}" data-os="${p}" type="button">${n}</button>`).join("")}</span>`;
+  // 국가 상태 칩(2026-12-10) — 국가 칸 게임이거나 끈 국가가 있으면. Ⅳ 를 보다가도 필터가 걸린 걸 알게
+  const nOffC = geoOff().size;
+  const cchip = CAP.cc || nOffC ? `<span class="chip" id="ccchip"><span class="lbl">${esc(ccLabel())}</span>${nOffC ? `<button class="preset" id="ccall" type="button">전체로</button>` : ""}</span>` : "";
   $("filters").innerHTML = `<span class="chip"><span class="lbl">기간</span><input type="date" id="dfrom" min="${LO}" max="${HI}" value="${st.from}"> <span class="lbl">~</span> <input type="date" id="dto" min="${LO}" max="${HI}" value="${st.to}"></span>
-    ${P.map(([p, n]) => `<button class="preset${preset === p ? " on" : ""}" data-p="${p}" type="button">${n}</button>`).join("")}${os}
+    ${P.map(([p, n]) => `<button class="preset${preset === p ? " on" : ""}" data-p="${p}" type="button">${n}</button>`).join("")}${os}${cchip}
     <span class="range">코호트 지표(획득·잔존·ROAS·LTV) = 이 기간의 설치일 · 활동 지표(세션·광고·실패·결제율) = 이 기간의 활동일</span>`;
+  if ($("ccall")) $("ccall").addEventListener("click", () => { geoOff().clear(); render(); });
   $("dfrom").addEventListener("change", e => { st.from = e.target.value || LO; if (st.from > st.to) st.to = st.from; render(); });
   $("dto").addEventListener("change", e => { st.to = e.target.value || HI; if (st.to < st.from) st.from = st.to; render(); });
-  document.querySelectorAll(".preset").forEach(b => b.addEventListener("click", () => { const p = b.dataset.p; st.to = HI; st.from = p === "all" ? LO : (shift(HI, -(+p - 1)) < LO ? LO : shift(HI, -(+p - 1))); render(); }));
+  // 기간 프리셋만 — '전체로'(#ccall)는 모양만 같다(최종 리뷰: .preset 전체에 달아 RangeError·끝 날짜 되돌림)
+  document.querySelectorAll(".preset[data-p]").forEach(b => b.addEventListener("click", () => { const p = b.dataset.p; st.to = HI; st.from = p === "all" ? LO : (shift(HI, -(+p - 1)) < LO ? LO : shift(HI, -(+p - 1))); render(); }));
   document.querySelectorAll(".osb").forEach(b => b.addEventListener("click", () => { st.os = b.dataset.os; render(); }));
 }
 function render() {
@@ -599,6 +812,7 @@ function capsOf(G) {
   const noLevel = "이 게임은 af_level_achieved·level_fail 을 AppsFlyer 로 보내지 않는다(클리어는 Level_Completed_N 만) — 시도 번호·실패가 없다";
   return {
     ach, fail, geo: (M.geo_files || 0) > 0,
+    cc: !!M.by_country && Array.isArray(G.ua_cc),      // 국가 칸이 있다 — 국가 체크가 탭 전체 필터(2026-12-10)
     banner: (M.ad_formats || []).includes("banner"), hiddenBanner: !!(G.gen && G.gen.exclude_banner),
     achWhy: noLevel, failWhy: !ach ? noLevel : (why.level_fail || "이 게임은 level_fail 을 보내지 않는다"),
     partial: M.ach_min_version ? ` · ${M.ach_min_version} 유저만` : "",
@@ -606,7 +820,7 @@ function capsOf(G) {
 }
 
 function useGame(key, first) {
-  G = D.games[key]; M = G.meta; OK = new Set(M.master_ok || []); CAP = capsOf(G);
+  G = D.games[key]; M = G.meta; OK = new Set(M.master_ok || []); CAP = capsOf(G); UNIV = null;
   if (!M.plats.includes(st.os)) st.os = "all";
   const dates = [...G.ua.map(r => r.d), ...G.act.map(r => r.d)].sort();
   LO = dates[0] || M.ua_start; HI = M.obs_ev || dates[dates.length - 1];
@@ -656,8 +870,15 @@ function boot(data) {
     const t = e.target.closest("input[data-geo]"); if (!t) return;
     const off = geoOff(), ccs = t.dataset.geo === "*" ? geoAll : t.dataset.geo.split(",");
     ccs.forEach(cc => t.checked ? off.delete(cc) : off.add(cc));
-    renderS1();
+    if (CAP.cc) render();               // 국가 칸 게임 = 탭 전체를 다시 계산(2026-12-10)
+    else { renderS1(); drawFilters(); } // 그 밖 게임 = 지금처럼 국가 표만(칩 문구는 갱신)
   });
+  // 날짜별 창 — Ⅲ·Ⅳ 의 [data-day] 타일·버튼(그릴 때마다 갈아 끼우므로 위임). 키보드는 Enter·Space(2026-12-10)
+  for (const id of ["b3", "b4"]) {
+    $(id).addEventListener("click", e => { const t = e.target.closest("[data-day]"); if (t) openDay(t.dataset.day); });
+    $(id).addEventListener("keydown", e => { const t = e.target.closest("[data-day]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(t.dataset.day); } });
+  }
+  $("daymodal").addEventListener("click", e => { if (e.target === $("daymodal")) $("daymodal").close(); });   // 바깥(배경) 누르면 닫기
   // ?game= > 이 탭에서 마지막으로 본 게임(보드를 오가도 같은 게임 — UA 보드와 같은 규칙) > 첫 게임
   const lg = GX.lastGame();
   useGame(keys.includes(Q.get("game")) ? Q.get("game") : (lg && keys.includes(lg) ? lg : keys[0]), true);
