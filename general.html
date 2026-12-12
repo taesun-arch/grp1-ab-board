@@ -208,6 +208,18 @@ svg[data-ch]{cursor:crosshair}
     <h3 class="subh">플레이 강도 <span class="muted">◉ 설치 후 n일째 접속한 유저 1명당 레벨 클리어 — 세션·플레이 시간이 없어 클리어 수를 플레이량 대리로 쓴다</span></h3>
     <div class="pair"><div class="tiles" id="pltiles"></div><div class="grid wide" id="play"></div></div>
   </section>
+  <section id="sec-playtime"><h2>플레이 시간 <span class="muted">판 끝 이벤트 play_sec · af_login app_sec_total · level_start</span></h2>
+    <div id="ptnone"></div>
+    <div id="ptbody">
+      <div class="pair"><div class="tiles" id="pttiles"></div><div class="grid wide" id="ptday"></div></div>
+      <h3 class="subh">코호트 플레이 시간 <span class="muted">◉ 설치 후 n일째 플레이 · 첫날 플레이와 다음날 복귀 — 끝난 판의 play_sec 만이라 실제보다 짧다(하한)</span></h3>
+      <div class="pair"><div class="tiles" id="ptctiles"></div><div class="grid wide" id="ptcoh"></div></div>
+      <h3 class="subh">앱 사용(포그라운드) <span class="muted">◉ af_login app_sec_total — 로비·팝업·광고 시간 포함 · 다음날도 접속한 유저만 보인다</span></h3>
+      <div class="pair"><div class="tiles" id="fgtiles"></div><div class="grid wide" id="fgcoh"></div></div>
+      <h3 class="subh">레벨·모드별 판 <span class="muted">레벨 카드는 진행·난이도의 레벨 구간 선택을 따른다</span></h3>
+      <div class="grid wide" id="ptlv"></div>
+    </div>
+  </section>
   <section id="sec-integrity"><h2>정합 <span class="muted">attempt_count 갭 = 유실 시도(하한)</span></h2><div class="pair"><div class="tiles" id="itiles"></div><div class="grid wide" id="integrity"></div></div></section>
   <section id="sec-money"><h2>수익화 <span class="muted">af_purchase · .dev. 제외</span></h2><div class="pair"><div class="tiles" id="mtiles"></div><div class="grid wide" id="money"></div></div>
     <h3 class="subh">누적 ARPU <span class="muted">◉ 설치 코호트의 설치 후 0~n일 누적 매출 / 코호트 · IAA 는 배너 제외</span></h3>
@@ -250,7 +262,7 @@ const fmt = {
 };
 const esc = (s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let game = null, sliceDim = 'media_source';
-const SECS = [['sec-access','접속·잔존'],['sec-progress','진행·난이도'],['sec-integrity','정합'],['sec-money','수익화'],['sec-ads','광고'],['sec-slices','슬라이스']];
+const SECS = [['sec-access','접속·잔존'],['sec-progress','진행·난이도'],['sec-playtime','플레이 시간'],['sec-integrity','정합'],['sec-money','수익화'],['sec-ads','광고'],['sec-slices','슬라이스']];
 let activeSec = 'all';
 // 레벨 저장 키의 표시 이름 — 저작 레벨은 그대로, 루프 칸은 범위로(파이프라인 config.level_key 와 같은 경계)
 // 저작 상한은 게임마다 다르다(sf 850 · cl 400) — 산출 meta.authored_max 를 render 가 읽어 바꾼다. 아래 값은 그것이 없을 때의 기본값.
@@ -445,7 +457,8 @@ function binLabel(g, W, fold){
 }
 // ── 코호트 축(설치일 × Dn) 카드 공용 — 리텐션·누적 ARPU·결제 분해·도달률·플레이 강도·광고 코호트. A/B 보드 agg/aggDay/aggWin 과 같은 규칙(군만 없음). 저장 안 함 ──
 const coh = {os:'all', cols:'key', rev:'total', lvden:'act', win:{funnel:1, pay:1, ads:'all'},
-             chart:{ret:{mode:'curve',k:1}, arpu:{mode:'curve',k:1}, funnel:{mode:'curve',k:30}, play:{mode:'curve',k:1}, lvavg:{mode:'curve',k:1}, pay:{mode:'curve',k:1}, ads:{mode:'curve',k:0}, arpdau:{mode:'curve',k:0}}};
+             chart:{ret:{mode:'curve',k:1}, arpu:{mode:'curve',k:1}, funnel:{mode:'curve',k:30}, play:{mode:'curve',k:1}, lvavg:{mode:'curve',k:1}, pay:{mode:'curve',k:1}, ads:{mode:'curve',k:0}, arpdau:{mode:'curve',k:0},
+                    pt:{mode:'curve',k:0}, ptcum:{mode:'curve',k:1}, fg:{mode:'curve',k:1}, fgd:{mode:'curve',k:0}}};
 // 테스트·공유용 초기 상태: ?os=ios&cols=all&rev=iap&win.pay=7&mode.ret=date&k.ret=3
 (function(){ const q = new URLSearchParams(location.search);
   for(const [k,v] of q){
@@ -739,6 +752,191 @@ function histPct(h){
   return {n, p25:q(.25), p50:q(.5), p75:q(.75)};
 }
 
+// ── 플레이 시간(2026-12-12) — 산출 playtime 블록(활동일·레벨·모드) + 코호트 행 pt·ptn·pt0·pt0s·fg·fgd 칸(metrics._playtime·to_json).
+//    키(play_sec·app_sec_total·level_start)를 안 보내는 게임(2026-11 이전 템플릿)은 블록이 없다 → 섹션에 사유 한 줄.
+//    시간은 모두 분(소수 첫째 자리). 구간 키 = 하한(초), config.PT_EDGES 와 1:1 ('0' = 기록된 플레이 없음).
+const PT_KEYS = ['0','1','60','180','300','600','1200','1800','3600','7200'];
+const PT_LABEL = {'0':'기록 없음','1':'1분 미만','60':'1–3분','180':'3–5분','300':'5–10분','600':'10–20분','1200':'20–30분','1800':'30–60분','3600':'1–2시간','7200':'2시간+'};
+const MODE_LABEL = {klondike:'클론다이크', tripeaks:'트라이픽스', freecell:'프리셀', '(none)':'모드 없음'};
+const PT_LV_MIN = 20;                      // 레벨 그래프에 넣는 최소 판(시간이 있는 끝난 판 · 끝 없는 판 비율은 시작한 판) — 다른 레벨 그래프와 같은 20
+const fmtMin = (m)=> m==null || !isFinite(m) ? '–' : `${m.toFixed(1)}분`;
+// 구간 분포 {하한(초): 수} 의 분위수(초) — '0' 칸은 0, 나머지는 구간 안 균등 가정, 마지막 칸(2시간+ = 판 상한 넘김)은 하한. general/tests 의 pt_quant 와 1:1
+function ptQuant(h, p){
+  let tot = 0; for(const k of PT_KEYS) tot += h[k]||0;
+  if(!tot) return null;
+  const need = tot*p; let acc = 0;
+  for(let i=0;i<PT_KEYS.length;i++){ const k = PT_KEYS[i], c = h[k]||0; if(!c) continue;
+    if(acc+c>=need){ if(k==='0') return 0; const lo = +k, hi = i+1<PT_KEYS.length ? +PT_KEYS[i+1] : null; return hi==null ? lo : lo+(hi-lo)*((need-acc)/c); }
+    acc += c; }
+  return +PT_KEYS[PT_KEYS.length-1];
+}
+// OS 펼치기(osView 가 부른다) — 쌍만 고른 OS 의 스칼라로. 코호트 칸은 행이 이미 OS 별이라 그대로(cohRows 가 거른다)
+function ptView(T){
+  const P = osPick, M = mapVals, sc = (o)=>M(o, (v)=>Array.isArray(v) ? P(v) : v);
+  return Object.assign({}, T, {
+    daily: M(T.daily||{}, (d)=>({sec:P(d.sec), users:P(d.users), plays:P(d.plays), hist:M(d.hist||{}, P)})),
+    fg_daily: M(T.fg_daily||{}, (d)=>({n:P(d.n), sec:P(d.sec)})),
+    levels: M(T.levels||{}, sc),
+    modes: T.modes ? M(T.modes, sc) : null,
+    modes_daily: T.modes_daily ? M(T.modes_daily, (d)=>M(d, sc)) : null});
+}
+function renderPlaytime(J){
+  const T = J.playtime;
+  if(!T){
+    $('ptnone').innerHTML = card('플레이 시간', empty('이 게임은 판 시간(play_sec)·앱 사용 시간(app_sec_total)·판 시작(level_start)을 AppsFlyer 로 보내지 않는다 — 2026-11 이후 신규 게임 템플릿부터 있다'));
+    $('ptbody').hidden = true; return;
+  }
+  $('ptnone').innerHTML = ''; $('ptbody').hidden = false;
+  renderPtDaily(J, T); renderPtCohort(J, T); renderPtFg(J, T); renderPtLevels(J, T);
+}
+// 활동일(기간 칩) — 그날 끝난 판의 play_sec 합 ÷ 활동 유저(그날 인앱 이벤트가 있는 유저)
+function renderPtDaily(J, T){
+  if(!T.has_play_sec){ $('pttiles').innerHTML = ''; $('ptday').innerHTML = card('판 시간', empty('이 게임은 판 끝 이벤트에 play_sec 을 보내지 않는다')); return; }
+  const days = daysIn(J).filter(d=>(T.daily||{})[d]);
+  let S = 0, U = 0, A = 0, PL = 0; const H = {};
+  for(const d of days){ const x = T.daily[d]; S += x.sec; U += x.users; PL += x.plays; A += (J.daily[d]||{}).active_any||0;
+    for(const k in x.hist) H[k] = (H[k]||0) + x.hist[k]; }
+  const tot = PT_KEYS.reduce((a,k)=>a+(H[k]||0), 0);
+  const q = (p)=>{ const v = ptQuant(H, p); return v==null ? null : v/60; };
+  const ge30 = (H['1800']||0) + (H['3600']||0) + (H['7200']||0);
+  $('pttiles').innerHTML = [
+    tile('활동 유저-일당 플레이', fmtMin(ratio(S/60, A)), `${fmt.n(A)} 유저-일`, '그날 인앱 이벤트가 있는 유저 1명당, 그날 끝난 판의 play_sec 합(기간 평균)'),
+    tile('플레이한 유저-일당', fmtMin(ratio(S/60, U)), `${fmt.n(U)} 유저-일`, '끝난 판(play_sec > 0)이 1개 이상인 유저-일만'),
+    tile('유저-일 중앙값', fmtMin(q(.5)), `p25 ${fmtMin(q(.25))} · p75 ${fmtMin(q(.75))}`, '활동 유저-일 분포(기록 없음 = 0 포함)에서 구간 안 균등 가정으로 보간'),
+    tile('30분+ 유저-일', tot ? fmt.p(ge30/tot) : '–', `${fmt.n(ge30)} / ${fmt.n(tot)}`, '그날 플레이 30분 이상인 활동 유저-일 비율'),
+    tile('판당 평균', fmtMin(ratio(S/60, PL)), `판 ${fmt.n(PL)}`, 'play_sec 0 인 판은 뺀다 · 판 = (유저, 레벨, attempt_count) — 이어하기는 한 판'),
+    tile('플레이 합', S ? `${(S/3600).toFixed(1)}시간` : '–', `${days.length}일`),
+  ].join('');
+  const out = [];
+  if(days.length){
+    const lab = days.map(d=>d.slice(5));
+    // 앱 사용(포그라운드)이 있으면 세 번째 선 — 모집단이 다르다(그날과 다음날 모두 접속한 유저), 그래서 이름에 적는다
+    const FD = T.has_app_sec ? (T.fg_daily||{}) : null;
+    const series = [
+      {name:'활동 유저당 플레이', color:'var(--c1)', points:days.map((d,i)=>{ const a = (J.daily[d]||{}).active_any||0; return [lab[i], a ? T.daily[d].sec/60/a : null]; })},
+      {name:'플레이한 유저당 플레이', color:'var(--c3)', points:days.map((d,i)=>[lab[i], T.daily[d].users ? T.daily[d].sec/60/T.daily[d].users : null])}];
+    if(FD) series.push({name:'앱 사용(다음날도 접속한 유저)', color:'var(--c2)', points:days.map((d,i)=>[lab[i], FD[d] && FD[d].n ? FD[d].sec/60/FD[d].n : null])});
+    out.push(card(`날짜별 플레이 시간 <span class="muted">분 · 그날 끝난 판의 play_sec 합 ÷ 유저${FD ? ' · 앱 사용 = af_login app_sec_total 차이(로비·광고 포함)' : ''}</span>`, lineChart(series,
+      {labels:lab, yfmt:(v)=>v.toFixed(1), tips:days.map(d=>{ const x = T.daily[d]; return `플레이 합 ${fmt.n(Math.round(x.sec/60))}분 · 플레이한 유저 ${fmt.n(x.users)} · 활동 ${fmt.n((J.daily[d]||{}).active_any||0)} · 판 ${fmt.n(x.plays)}${FD && FD[d] ? ` · 앱 사용 ${fmt.n(FD[d].n)}명` : ''}`; })})));
+    out.push(card(`유저-일 플레이 시간 분포 <span class="muted">기간 합 · 활동 유저-일 ${fmt.n(tot)}</span>`, tot
+      ? barChart(PT_KEYS.map(k=>({label:PT_LABEL[k], value:(H[k]||0)/tot, title:`${PT_LABEL[k]}: ${fmt.n(H[k]||0)} 유저-일 (${fmt.p((H[k]||0)/tot)})`})), {yfmt:(v)=>fmt.p(v)})
+      : empty('기간에 활동 유저-일 없음')));
+  } else out.push(card('날짜별 플레이 시간', empty('선택 기간에 데이터 없음')));
+  $('ptday').innerHTML = out.join('');
+}
+// 설치 코호트 — Dn 플레이 · 누적 · 첫날 플레이 구간별 D1 복귀 · 복귀자/미복귀자 첫날 플레이
+function renderPtCohort(J, T){
+  const R = J.retention||{}, MAXD = R.max_day||28, end = R.last_date, rows = cohRows(J);
+  if(!T.has_play_sec || !cohReady(R) || !(R.rows||[]).some(r=>'pt' in r)){
+    $('ptctiles').innerHTML = ''; $('ptcoh').innerHTML = card('코호트 플레이 시간', empty(!T.has_play_sec ? '이 게임은 play_sec 을 보내지 않는다' : cohEmptyMsg(R))); return; }
+  const agg = (sub,k)=>cohAggDay(sub, k, end, (c,k)=>arrAt(c.pt,k)/60, activeAt);
+  const aggCum = (sub,k)=>cohAggDay(sub, k, end, (c,k)=>{ let s = 0; for(let j=0;j<=k;j++) s += arrAt(c.pt,j); return s/60; }, (c)=>c.n);
+  // 첫날 구간 — H0 = 고른 코호트 전원, H0r·H0n = D1 성숙(설치+1 ≤ 마지막 날) 행의 D1 복귀·미복귀
+  const H0 = {}, H0r = {}, H0n = {}; let s1 = 0, s0 = 0, n1 = 0, n0 = 0, nAll = 0;
+  for(const c of rows){ const m1 = matureBy(c, end, 1);
+    for(const k in (c.pt0||{})){ const [n, r] = c.pt0[k]; H0[k] = (H0[k]||0) + n; nAll += n;
+      if(m1){ H0r[k] = (H0r[k]||0) + r; H0n[k] = (H0n[k]||0) + (n - r); n1 += r; n0 += n - r; } }
+    if(m1 && c.pt0s){ s1 += c.pt0s[0]; s0 += c.pt0s[1]; } }
+  const q0 = ptQuant(H0, .5);
+  $('ptctiles').innerHTML = [
+    // 코호트 타일은 값 옆에 부제가 붙어 좁다 — 단위(분)는 라벨에 두고 값은 숫자만
+    ...[0,1,3,7].filter(k=>k<=MAXD).map(k=>cohTile(`D${k} 활성 유저당(분)`, `설치 후 ${k}일째 접속 유저 1명당 그날 플레이`, agg(rows,k), (v)=>v.toFixed(1), (X)=>`${fmt.n(Math.round(X.num))}분 / 활성 ${fmt.n(X.den)}`)),
+    tile('D0 플레이 중앙값', fmtMin(q0==null ? null : q0/60), `코호트 ${fmt.n(nAll)}명`, '설치 당일 끝난 판의 play_sec 합(기록 없음 = 0 포함) · 구간 안 균등 가정으로 보간'),
+    tile('D1 복귀자의 D0 플레이', fmtMin(ratio(s1/60, n1)), `${fmt.n(n1)}명 평균`, '설치 다음날 af_login 한 코호트 유저의 설치 당일 플레이 · D1 성숙 코호트만'),
+    tile('D1 미복귀자의 D0 플레이', fmtMin(ratio(s0/60, n0)), `${fmt.n(n0)}명 평균`, '설치 다음날 af_login 이 없는 코호트 유저의 설치 당일 플레이 · D1 성숙 코호트만'),
+  ].join('');
+  const ks = []; for(let k=0;k<=MAXD;k++) ks.push(k);
+  const xs = ks.map(k=>({key:k, label:'D'+k}));
+  const out = [];
+  out.push(cohChartCard('pt', rows, {title:'활성 유저당 플레이 시간', sub:`분 · 설치 후 n일째 접속한 유저 1명당 그날 끝난 판의 play_sec 합 · ${cohOsLabel()}`, xs, agg,
+    yfmt:(v)=>v.toFixed(1), tip:(X)=>`${fmt.n(Math.round(X.num))}분 / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 활성 유저당 플레이 시간`}));
+  out.push(cohChartCard('ptcum', rows, {title:'설치자당 누적 플레이 시간', sub:`분 · 설치 후 0~n일 play_sec 합 ÷ 코호트 전원(이탈자 포함) · ${cohOsLabel()}`, xs, agg:aggCum,
+    yfmt:(v)=>v.toFixed(1), tip:(X)=>`${fmt.n(Math.round(X.num))}분 / 코호트 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 설치자당 누적 플레이`}));
+  const keys = PT_KEYS.filter(k=>(H0r[k]||0) + (H0n[k]||0) > 0);
+  if(n1 + n0){
+    const tb = keys.map(k=>{ const a = H0r[k]||0, b = H0n[k]||0; return [esc(PT_LABEL[k]), fmt.n(a+b), fmt.p((a+b)/(n1+n0)), fmt.n(a), fmt.p(a/(a+b))]; });
+    tb.push(['<b>전체</b>', fmt.n(n1+n0), fmt.p(1), fmt.n(n1), fmt.p(n1/(n1+n0))]);
+    out.push(card(`${COH}첫날 플레이 구간별 D1 복귀 <span class="muted">설치 당일 플레이 → 다음날 af_login 비율 · D1 성숙 코호트 ${fmt.n(n1+n0)}명 · ${cohOsLabel()}</span>`,
+      barChart(keys.map(k=>{ const a = H0r[k]||0, b = H0n[k]||0; return {label:PT_LABEL[k], value:a/(a+b), title:`${PT_LABEL[k]}: D1 ${fmt.p(a/(a+b))} (${fmt.n(a)} / ${fmt.n(a+b)}명)`}; }), {yfmt:(v)=>fmt.p(v)})
+      + table(['첫날 플레이','유저','비율','D1 복귀','D1 잔존'], tb, {h:260})));
+    out.push(card(`${COH}D1 복귀자 vs 미복귀자의 첫날 플레이 <span class="muted">각 집단 안 비율 · 평균 복귀자 ${fmtMin(ratio(s1/60, n1))} · 미복귀자 ${fmtMin(ratio(s0/60, n0))} · ${cohOsLabel()}</span>`,
+      lineChart([{name:`D1 복귀 ${fmt.n(n1)}명`, color:'var(--c1)', points:keys.map(k=>[PT_LABEL[k], n1 ? (H0r[k]||0)/n1 : null])},
+                 {name:`미복귀 ${fmt.n(n0)}명`, color:'var(--c5)', points:keys.map(k=>[PT_LABEL[k], n0 ? (H0n[k]||0)/n0 : null])}],
+                {labels:keys.map(k=>PT_LABEL[k]), yfmt:(v)=>fmt.p(v)})));
+  } else out.push(card(`${COH}첫날 플레이 구간별 D1 복귀`, empty('D1 이 성숙한 코호트가 아직 없음 — 설치 다음날이 데이터에 들어와야 한다')));
+  out.push(cohTableCard({title:'설치일별 활성 유저당 플레이(분)', sub:`Dn = 설치 후 n일째 · 그날 플레이 합 ÷ 그날 활성 유저 · ${cohOsLabel()}`, rows,
+    cols:(coh.cols==='key' ? [0,1,3,7,14,28].filter(k=>k<=MAXD) : ks).map(k=>({key:k, label:'D'+k})), agg, fmt:(v)=>v.toFixed(1), colsToggle:`D0~D${MAXD}`,
+    tip:(X,col,ctx)=>`${ctx} · ${col.label} · ${fmt.n(Math.round(X.num))}분 / 활성 ${fmt.n(X.den)}`,
+    foot:[`— : 미성숙(설치+n > ${end})`, '끝난 판의 play_sec 만 센다 — 끝내지 않고 나간 판은 빠져 실제보다 짧다(하한)']}));
+  $('ptcoh').innerHTML = out.join('');
+}
+// 앱 사용(포그라운드) — af_login app_sec_total. 하루 사용 k = (k+1)일째 첫 접속 값 − k일째 첫 접속 값 → k+1 까지 성숙한 행만
+function renderPtFg(J, T){
+  const R = J.retention||{}, MAXD = R.max_day||28, end = R.last_date, rows = cohRows(J);
+  if(!T.has_app_sec){ $('fgtiles').innerHTML = ''; $('fgcoh').innerHTML = card('앱 사용(포그라운드)', empty('이 게임은 af_login 에 app_sec_total 을 보내지 않는다')); return; }
+  const cohOk = cohReady(R) && (R.rows||[]).some(r=>'fg' in r);       // 보내지만 설치 당일 코호트가 아직 없으면 코호트 카드만 비운다(활동일 타일은 그대로)
+  const at = (o,k)=>(o||{})[k]||[0,0];
+  const aggFg = (sub,k)=>cohAggDay(sub, k, end, (c,k)=>at(c.fg,k)[1]/60, (c,k)=>at(c.fg,k)[0]);
+  const aggFgd = (sub,k)=>{ let num = 0, den = 0; for(const c of sub){ if(!matureBy(c, end, k+1)) continue; const x = at(c.fgd,k); num += x[1]/60; den += x[0]; } return {num, den, v: den ? num/den : null}; };
+  const days = daysIn(J).filter(d=>(T.fg_daily||{})[d]);
+  let fn = 0, fs = 0; for(const d of days){ fn += T.fg_daily[d].n; fs += T.fg_daily[d].sec; }
+  $('fgtiles').innerHTML = [
+    ...(cohOk ? [cohTile('D1 복귀자의 첫날 앱 사용(분)', '설치 당일·다음날 모두 접속한 유저의 설치 당일', aggFgd(rows,0), (v)=>v.toFixed(1), (X)=>`${fmt.n(X.den)}명 평균`),
+      ...[3,7].filter(k=>k<=MAXD).map(k=>cohTile(`D${k} 접속자의 누적 사용(분)`, `설치 후 ${k}일째 접속한 유저의 그때까지`, aggFg(rows,k), (v)=>v.toFixed(1), (X)=>`${fmt.n(X.den)}명 평균`))] : []),
+    tile('하루 앱 사용(활동일)', fmtMin(ratio(fs/60, fn)), `${fmt.n(fn)} 유저-일`, '그날과 다음날 모두 접속한 유저의 그날 사용(기간 평균) — 다음날 접속이 없는 유저-일은 보이지 않는다'),
+  ].join('');
+  if(!cohOk){ $('fgcoh').innerHTML = card(`${COH}앱 사용 코호트`, empty(cohEmptyMsg(R))); return; }
+  const ks0 = [], ks1 = []; for(let k=0;k<MAXD;k++) ks0.push(k); for(let k=1;k<=MAXD;k++) ks1.push(k);
+  const out = [];
+  out.push(cohChartCard('fgd', rows, {title:'하루 앱 사용', sub:`분 · n일째와 n+1일째 모두 접속한 유저의 n일째 사용 · ${cohOsLabel()}`, xs:ks0.map(k=>({key:k, label:'D'+k})), agg:aggFgd,
+    yfmt:(v)=>v.toFixed(1), tip:(X)=>`${fmt.n(X.den)}명 평균`, dateTitle:(x)=>`설치일별 ${x.label} 하루 앱 사용`}));
+  out.push(cohChartCard('fg', rows, {title:'설치 후 누적 앱 사용', sub:`분 · n일째 첫 접속 때 그때까지 누적(그날 접속한 유저만) · ${cohOsLabel()}`, xs:ks1.map(k=>({key:k, label:'D'+k})), agg:aggFg,
+    yfmt:(v)=>v.toFixed(0), tip:(X)=>`${fmt.n(X.den)}명 평균`, dateTitle:(x)=>`설치일별 ${x.label} 누적 앱 사용`}));
+  $('fgcoh').innerHTML = out.join('');       // 날짜별 하루 앱 사용은 '날짜별 플레이 시간' 의 세 번째 선
+}
+// 레벨(◌ 전체 기간 · 레벨 구간 선택) · 모드(기간 칩 — modes_daily)
+function renderPtLevels(J, T){
+  const L = T.levels||{};
+  const ks = Object.keys(L).map(Number).filter(k=>inLv(k)).sort((a,b)=>a-b);
+  const out = [];
+  if(T.has_play_sec){
+    // 레벨 = 시간이 있는 끝난 판 20+ · 선마다 그 계열 판 10+ 인 점만(못 이긴 판은 레벨당 몇 판뿐인 게임이 많아 1~2판 평균이 튄다 — bs 12-12 실측)
+    const tm = ks.filter(k=>(L[k].w||0) + (L[k].f||0) >= PT_LV_MIN), PT_SER_MIN = 10;
+    out.push(card(`레벨별 판 시간 <span class="muted">분 · 이긴 판·못 이긴 판(실패·포기)의 play_sec 평균 · 판 ${PT_LV_MIN}+ 레벨 · 점 = 그 계열 판 ${PT_SER_MIN}+ · ${lvLabel()}</span>${ALL()}`, tm.length
+      ? lineChart([{name:'이긴 판', color:'var(--c1)', points:tm.map(k=>[lvKeyLabel(k), (L[k].w||0) >= PT_SER_MIN ? L[k].ws/60/L[k].w : null])},
+                   {name:'못 이긴 판', color:'var(--c5)', points:tm.map(k=>[lvKeyLabel(k), (L[k].f||0) >= PT_SER_MIN ? L[k].fs/60/L[k].f : null])}],
+                  {labels:tm.map(k=>lvKeyLabel(k)), yfmt:(v)=>v.toFixed(1), tips:tm.map(k=>`이긴 판 ${fmt.n(L[k].w||0)} · 못 이긴 판 ${fmt.n(L[k].f||0)}`)})
+      : empty(`판 ${PT_LV_MIN}+ 인 레벨 없음 — 레벨 구간을 넓혀 본다`)));
+  }
+  // 끝 없는 판(ue) = 재시작(ur, 다음 시도가 restart — 게임 안 다시 하기) + 마지막 판(un, 그 유저가 마지막으로 시작한 판) + 그 밖(나갔다가 로비 등으로 다시)
+  const noRe = (x)=>(x.ue||0) - (x.ur||0);
+  if(T.has_start){
+    const sm = ks.filter(k=>(L[k].st||0) >= PT_LV_MIN);
+    out.push(card(`레벨별 끝 없는 판 <span class="muted">시작한 판 중 끝 이벤트가 없는 판 — 게임 안 재시작(다음 시도 restart)은 뺐다 · 마지막 판 = 그 뒤 판을 시작하지 않음 · 시작 ${PT_LV_MIN}+ 레벨 · ${lvLabel()}</span>${ALL()}`, sm.length
+      ? lineChart([{name:'끝 없는 판(재시작 제외)', color:'var(--c4)', points:sm.map(k=>[lvKeyLabel(k), noRe(L[k])/L[k].st])},
+                   {name:'그중 마지막 판', color:'var(--c5)', points:sm.map(k=>[lvKeyLabel(k), (L[k].un||0)/L[k].st])}],
+                  {labels:sm.map(k=>lvKeyLabel(k)), yfmt:(v)=>fmt.p(v), tips:sm.map(k=>`끝 없는 판 ${fmt.n(L[k].ue||0)}(재시작 ${fmt.n(L[k].ur||0)} · 마지막 판 ${fmt.n(L[k].un||0)}) / 시작 ${fmt.n(L[k].st)}`)})
+      : empty(`시작한 판 ${PT_LV_MIN}+ 인 레벨 없음 — 레벨 구간을 넓혀 본다`)));
+  }
+  const tk = ks.slice(0, 300);
+  if(tk.length) out.push(card(`레벨별 판 시간·끝 없는 판 표 <span class="muted">비율 = 시작한 판 대비 · ${lvLabel()}${ks.length>300 ? ' · 앞 300행(레벨 구간을 좁히면 나머지)' : ''}</span>${ALL()}`,
+    table(['레벨','시작한 판','끝 없는 판(재시작 제외)','마지막 판','재시작','이긴 판','평균','못 이긴 판','평균'], tk.map(k=>{ const x = L[k], pc = (v)=>x.st ? fmt.p(v/x.st) : '–';
+      return [lvKeyLabel(k), fmt.n(x.st||0), pc(noRe(x)), pc(x.un||0), pc(x.ur||0), fmt.n(x.w||0), x.w ? fmtMin(x.ws/60/x.w) : '–', fmt.n(x.f||0), x.f ? fmtMin(x.fs/60/x.f) : '–']; }), {h:300})));
+  if(T.modes){
+    const per = rangeOn() && T.modes_daily, M = {};
+    if(per){ for(const d of daysIn(J)){ const x = T.modes_daily[d]; if(!x) continue;
+      for(const m in x){ const o = M[m] || (M[m] = {}); for(const f in x[m]) o[f] = (o[f]||0) + x[m][f]; } } }
+    else Object.assign(M, T.modes);
+    const names = Object.keys(M).sort((a,b)=>(M[b].p||0) - (M[a].p||0));
+    out.push(card(`모드별 판 <span class="muted">level_type · 승률 = 이긴 판 ÷ 끝난 판 · 끝 없는 판 = 시작한 판 중 끝 이벤트 없음(재시작 제외) · 마지막 판 = 그 뒤 판을 시작하지 않음${per ? ' · 유저 = 날짜별 합(유저-일)' : ''}</span>`, names.length
+      ? table(['모드', per ? '유저-일' : '유저', '끝난 판', '이긴 판', '못 이긴 판', '승률', '시작한 판', '끝 없는 판', '마지막 판', '이긴 판 평균', '못 이긴 판 평균'], names.map(m=>{ const x = M[m];
+          return [esc(MODE_LABEL[m]||m), fmt.n(x.u||0), fmt.n(x.p||0), fmt.n(x.w||0), fmt.n(x.f||0), x.p ? fmt.p((x.w||0)/x.p) : '–', fmt.n(x.st||0),
+                  x.st ? fmt.p(noRe(x)/x.st) : '–', x.st ? fmt.p((x.un||0)/x.st) : '–', x.wn ? fmtMin(x.ws/60/x.wn) : '–', x.fn ? fmtMin(x.fs/60/x.fn) : '–']; }))
+      : empty('선택 기간에 모드 기록 없음')));
+  }
+  $('ptlv').innerHTML = out.join('') || card('레벨별 판', empty('레벨 기록 없음'));
+}
+
 // ── OS 펼치기 — 산출은 모든 숫자를 [ios, aos] 쌍으로 담는다(전체 = 두 슬롯 합).
 //    고른 OS 로 **스칼라 사본**을 만들어 기존 카드 코드가 그대로 돌게 한다. 일반 재귀 변환은 쌍과 진짜 배열
 //    (ret[28]·clr[29]·[분자,분모])을 구분할 수 없어 블록별로 명시한다 — metrics.to_json 과 1:1 로 맞춘다.
@@ -784,6 +982,7 @@ function osView(J){
     ads_daily: M(J.ads_daily||{}, (d)=>M(d, (ir)=>[P(ir[0]), P(ir[1])])),
     slices: M(J.slices||{}, (dim)=>M(dim, (v)=>({users:P(v.users), d1:[P(v.d1[0]), P(v.d1[1])], d7:[P(v.d7[0]), P(v.d7[1])],
       wins:P(v.wins), wins_ach:P(v.wins_ach!==undefined?v.wins_ach:v.wins), fails:P(v.fails), revenue_usd:P(v.revenue_usd), payers:P(v.payers)}))),
+    playtime: J.playtime ? ptView(J.playtime) : null,     // 플레이 시간(2026-12-12) — 키를 보내는 게임만
   };
 }
 
@@ -812,7 +1011,7 @@ function render(){
   if(J.meta.instrumented_only){ ban.hidden=false; ban.textContent=`모집단 = 계측 유저(af_login 1회 이상)만. 구버전 유저 ${fmt.n(J.meta.excluded_not_instrumented_users)}명은 전 지표에서 제외. 롤아웃이 끝나면 전원과 같아진다.`; }
   else if(cov!=null && cov<0.8 && has('af_login')){ ban.hidden=false; ban.textContent=`계측 롤아웃 중 — 마지막 날 af_login 커버리지 ${fmt.p(cov)} (${fmt.n(last.dau)}/${fmt.n(last.active_any)}). 접속·리텐션·클리어율은 신버전 유저만 반영한다.`; }
   else ban.hidden=true;
-  renderAccess(J, has, cov); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderIntegrity(J, has); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderSlices(J);
+  renderAccess(J, has, cov); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderPlaytime(J); renderIntegrity(J, has); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderSlices(J);
   document.querySelector('#sec-integrity h2 .muted').innerHTML = 'attempt_count 갭 = 유실 시도(하한)' + ALL();
   document.querySelector('#sec-slices h2 .muted').innerHTML = '핵심 지표를 차원별로' + ALL();
   modalFill();       // 모달 안 버튼(Dn 커브/설치일별 등)이 부른 render — 모달도 새 값으로
