@@ -422,7 +422,10 @@ const b64 = GX.b64;   // 공용 빠른 디코드 — 콜백식은 3.3MB 에 87~9
 async function decryptData(enc, pass) {
   const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(enc.salt), iterations: enc.iter, hash: "SHA-256"}, km, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(enc.iv)}, key, b64(enc.ct))));
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(enc.iv)}, key, b64(enc.ct));
+  // z = "gzip" — 평문을 gzip 한 뒤 암호화한 산출(2026-12-15, 일반 보드와 같은 방식). 예전 암호문(z 없음)도 그대로 연다.
+  if (enc.z === "gzip") return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  return JSON.parse(new TextDecoder().decode(pt));
 }
 function showUnlock(enc, err) {
   $("lock").hidden = false;
