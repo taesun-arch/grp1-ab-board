@@ -61,16 +61,20 @@ main section:nth-of-type(5) > h2::before{content:"05"} main section:nth-of-type(
 .grid.wide > .card.lvhalf{flex:1 1 100%}
 @media (min-width:1100px){
   .grid.wide > .card.lvhalf{flex:1 1 calc(50% - 7px);align-self:stretch}
+  .grid.wide.two > .card{flex:1 1 calc(50% - 7px)}
   .grid.wide > .card.lvhalf:has(.tscroll){display:flex;flex-direction:column}
   .grid.wide > .card.lvhalf .mfill{flex:1;min-height:0;display:flex;flex-direction:column}
   .grid.wide > .card.lvhalf .tscroll{flex:1 1 0;height:0;min-height:0;max-height:none}
 }
 .lvtg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:10px 18px}   /* 레벨 추이 — 넓으면 지표별 그래프를 나란히 */
+.lvtg1{grid-template-columns:minmax(0,1fr)}     /* 이탈률 전체 표 옆(반 폭)에서는 세로로 — 나란히 두면 그래프가 너무 작다 */
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
 .card svg{max-height:340px}     /* 한 줄에 혼자 남아 넓어진 차트가 지나치게 커지지 않게(비율 유지, 가운데) */
 /* 타일 + 카드 1장인 묶음은 나란히 — 타일 왼쪽, 카드 오른쪽(DAU 차트 옆이 통째로 비던 자리) */
 .pair:has(> .grid.wide > .card:only-child){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start}
 .pair:has(> .grid.wide > .card:only-child) > .tiles{margin:0}
+.pair:has(> .grid.wide > .card:only-child) > #tiles{grid-template-columns:repeat(2,minmax(0,1fr))}     /* 접속·잔존 네 타일 — 한 줄이면 아래가 빈다 */
+#adtiles:has(> .tile:only-child){max-width:360px}     /* 실패 광고 타일 하나 — 한 줄을 다 쓰지 않게 */
 @media (max-width:1100px){ .pair{display:block!important} .pair > .tiles{margin-bottom:12px!important} }
 .card h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink-2)} .card h3 .muted{font-weight:400}
 .tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}   /* auto-fit — 타일이 줄을 채운다(빈 칸 없음) */
@@ -88,7 +92,7 @@ svg .axis{stroke:var(--line);stroke-width:1} svg .grid{stroke:var(--line-soft);s
 .heat{display:grid;gap:2px} .heat div{height:22px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:var(--mono)}
 .heat .h{background:transparent;color:var(--ink-3)}
 .seg{display:inline-flex;background:var(--chip);border-radius:6px;padding:2px;gap:2px;margin-left:8px}
-.seg button{border:0;background:transparent;border-radius:4px;padding:3px 10px;font-size:12.5px;color:var(--ink-2)} .seg button[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);font-weight:500}
+.seg button{border:0;background:transparent;border-radius:4px;padding:3px 10px;font-size:12.5px;color:var(--ink-2)} .seg button:disabled{opacity:.4;cursor:default} .seg button[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);font-weight:500}
 .filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px 4px 10px;box-shadow:var(--shadow)}
 .chip .lbl{font-size:12px;color:var(--ink-3)}
@@ -220,14 +224,13 @@ svg[data-ch]{cursor:crosshair}
       <div class="grid wide" id="ptlv"></div>
     </div>
   </section>
-  <section id="sec-integrity"><h2>정합 <span class="muted">attempt_count 갭 = 유실 시도(하한)</span></h2><div class="pair"><div class="tiles" id="itiles"></div><div class="grid wide" id="integrity"></div></div></section>
   <section id="sec-money"><h2>수익화 <span class="muted">af_purchase · .dev. 제외</span></h2><div class="pair"><div class="tiles" id="mtiles"></div><div class="grid wide" id="money"></div></div>
     <h3 class="subh">누적 ARPU <span class="muted">◉ 설치 코호트의 설치 후 0~n일 누적 매출 / 코호트 · IAA 는 배너 제외</span></h3>
     <div class="pair"><div class="tiles" id="atiles"></div><div class="grid wide" id="arpu"></div></div>
     <h3 class="subh">결제 분해 <span class="muted">◉ 창 안 첫 결제 · ARPPU · 상위 1인 — 매출은 결제자가 적어 한 명이 숫자를 뒤집는다</span><span id="paywin" class="tools"></span></h3>
     <div class="pair"><div class="tiles" id="paytiles"></div><div class="grid wide" id="paycoh"></div></div>
   </section>
-  <section id="sec-ads"><h2>광고 <span class="muted" id="ads-sub">광고 수익 리포트 · Placement</span></h2><div class="grid wide" id="ads"></div>
+  <section id="sec-ads"><h2>광고 <span class="muted" id="ads-sub">광고 수익 리포트 · Placement</span><span class="seg" id="adfseg"></span></h2><div class="grid wide" id="ads"></div>
     <h3 class="subh">광고 코호트 <span class="muted" id="adcoh-sub">◉ 임프레션/유저-일 · 배치 구성 · 실패 광고 비율</span><span id="adswin" class="tools"></span></h3>
     <div class="pair"><div class="tiles" id="adtiles"></div><div class="grid wide" id="adcoh"></div></div>
   </section>
@@ -262,7 +265,7 @@ const fmt = {
 };
 const esc = (s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let game = null, sliceDim = 'media_source';
-const SECS = [['sec-access','접속·잔존'],['sec-progress','진행·난이도'],['sec-playtime','플레이 시간'],['sec-integrity','정합'],['sec-money','수익화'],['sec-ads','광고'],['sec-slices','슬라이스']];
+const SECS = [['sec-access','접속·잔존'],['sec-progress','진행·난이도'],['sec-playtime','플레이 시간'],['sec-money','수익화'],['sec-ads','광고'],['sec-slices','슬라이스']];
 let activeSec = 'all';
 // 레벨 저장 키의 표시 이름 — 저작 레벨은 그대로, 루프 칸은 범위로(파이프라인 config.level_key 와 같은 경계)
 // 저작 상한은 게임마다 다르다(sf 850 · cl 400) — 산출 meta.authored_max 를 render 가 읽어 바꾼다. 아래 값은 그것이 없을 때의 기본값.
@@ -368,9 +371,10 @@ function lvtCard(){
   const X = lvt.ctx; if(!X || lvt.level==null) return '';
   const {J, days} = X, l = lvt.level, lbl = lvKeyLabel(l), labels = days.map(d=>d.slice(5)), last = J.meta.date_to;
   const pick = (x, i)=>osPick([x[i]||0, x[i+1]||0]);
+  const tall = X.beside && (X.hasFail?1:0)+((X.coh ? X.sig(l) : X.hasNd)?1:0) < 2;      // 옆 표는 이 카드 높이만큼 보인다 — 그래프가 하나뿐이면 세로로 키운다
   const one = (name, color, vals, tips)=>{
     const v = vals.filter(x=>x!=null);
-    const body = v.length ? lineChart([{name, color, points:days.map((d,i)=>[labels[i], vals[i]])}], {labels, ymax:Math.min(1, Math.max(0.05, ...v)*1.15), yfmt:(x)=>fmt.p(x), tips})
+    const body = v.length ? lineChart([{name, color, points:days.map((d,i)=>[labels[i], vals[i]])}], {labels, ymax:Math.min(1, Math.max(0.05, ...v)*1.15), yfmt:(x)=>fmt.p(x), tall, tips})
                           : empty('이 기간에 값이 있는 날이 없음');
     return `<div><div class="small muted">${esc(name)}</div>${body}</div>`;
   };
@@ -404,9 +408,10 @@ function lvtCard(){
     }
     sub = `LV ${lbl} · 표에서 레벨을 누르면 바뀐다 · ${days.length}일 · 값이 없는 날은 빈칸(다음날 이탈률은 데이터 마지막 날도 빈칸 — 하루 뒤에 나온다)`;
   }
-  // 그래프가 둘이면 한 줄 전체에 나란히, 하나(실패 없는 게임)면 반 폭 — 혼자 한 줄을 다 쓰면 그림만 지나치게 커진다
+  // 레벨 이탈률 전체 표 옆이면 늘 반 폭·그래프는 세로로(표에서 누른 레벨이 바로 옆에서 바뀐다, 2026-12-15).
+  // 그 표가 없는 산출(코호트 분해 전)은 그래프가 둘이면 한 줄 전체에 나란히, 하나면 반 폭 — 혼자 한 줄을 다 쓰면 그림만 지나치게 커진다
   // 크게 보기 묶음 = 'lc'(레벨 이탈률 그래프·표와 함께, 2026-11-07) — 다음날 이탈률은 '참고' 로 접혀 따로 'nd' 묶음
-  return card(`레벨 추이 <span class="muted">${sub}</span>`, parts.length ? `<div class="lvtg">${parts.join('')}</div>` : empty(`LV ${lbl} — 그릴 값이 없음`), parts.length>1 ? 'span2' : 'lvhalf', ' data-lvtc data-grp="lc"');
+  return card(`레벨 추이 <span class="muted">${sub}</span>`, parts.length ? `<div class="lvtg${X.beside?' lvtg1':''}">${parts.join('')}</div>` : empty(`LV ${lbl} — 그릴 값이 없음`), !X.beside && parts.length>1 ? 'span2' : 'lvhalf', ' data-lvtc data-grp="lc"');
 }
 // 행 클릭 — 표를 다시 그리지 않고 고른 행 표시(sel)만 옮긴다. 다시 그리면 표 스크롤이 맨 위로 돌아가 'LV 1 부터 다시 보이는' 버그가 났다(2026-11-06 팀장님 제보).
 // 모달(묶음)도 스크롤 자리를 지킨 채 다시 복제한다(keep=true).
@@ -634,7 +639,12 @@ const CARD_GEO = {
 };
 // 표와 나란히 놓는 그래프(레벨별 실패율·다음날 이탈률, 2026-11-07) — 옆 표가 10행쯤 보이게 세로만 키운다
 CARD_GEO.lineTall = Object.assign({}, CARD_GEO.line, {H:270});
-const cardGeo = (c)=> c.opts.tall ? CARD_GEO.lineTall : CARD_GEO[c.kind];
+// 한 줄 전체를 쓰는 긴 그래프(레벨 이탈률, 2026-12-15) — 560 좌표를 늘리면 글자까지 두 배가 되어 가로만 두 배로 잡는다
+CARD_GEO.lineWide = Object.assign({}, CARD_GEO.line, {W:1120, H:240, showX:(i,n)=>{ const step=Math.max(1,Math.ceil(n/16)); return i===n-1||(i%step===0&&n-1-i>=step); }});
+// 나란히 놓는 폭(CSS 와 같은 1100) 아래에서는 1120 좌표를 쓰면 축 글자가 절반으로 줄어 예전 세로 좌표로 그린다. 경계를 넘으면 다시 그린다.
+const WIDE_MQ = matchMedia('(min-width:1100px)');
+WIDE_MQ.addEventListener('change', ()=>{ if(game) render(); });
+const cardGeo = (c)=> c.opts.wide ? CARD_GEO.lineWide : c.opts.tall ? CARD_GEO.lineTall : CARD_GEO[c.kind];
 // y 상한 — opts.ymax 가 0 이면(그 구간 값이 전부 0) 데이터 기준으로. 0 으로 나누면 좌표가 NaN 이 된다. 마우스오버가 자주 부르므로 차트마다 한 번만 계산한다.
 const chartYmax = (c)=> c.ymax ??= (c.opts.ymax || Math.max(1e-9, ...(c.kind==='line' ? c.series.flatMap(s=>s.points.map(p=>p[1]||0)) : c.items.map(i=>i.value||0)))*1.1);
 // 평소 카드는 등분이라 정수로 반올림한다. 모달 눈금은 딱 떨어지는 값이라 그대로 적는다(부동소수 오차만 정리).
@@ -961,9 +971,6 @@ function osView(J){
     // 판 집계 전 산출이면 null — 실패율 표가 이벤트 기준으로 몰래 되돌아가지 않고 안내를 띄운다
     plays_daily: J.plays_daily || null,
     nextday_daily: J.nextday_daily || null,          // {날짜: {레벨키: [플레이, 넘어감, 다음날 이탈](쌍 셋 평탄)}} — 원 배열 그대로(고른 날짜만 OS 로 펼친다). 재집계 전 산출이면 null → 안내
-    integrity: Object.assign({}, J.integrity, {observed:P(J.integrity.observed), lost:P(J.integrity.lost),
-      by_level:M(J.integrity.by_level||{}, (x)=>[P(x[0]), P(x[1])]),
-      by_app_version:M(J.integrity.by_app_version||{}, (x)=>[P(x[0]), P(x[1])])}),
     progression: Object.assign({}, J.progression, {new_cohort_users:P(J.progression.new_cohort_users),
       days_to_level: (J.progression.days_to_level||{})[coh.os] || (J.progression.days_to_level||{}).all || {},
       current_level_hist:M(J.progression.current_level_hist||{}, P),
@@ -978,7 +985,11 @@ function osView(J){
       sku:M(J.monetization.sku||{}, (v)=>({n:P(v.n), usd:P(v.usd), users:P(v.users)}))}),
     ads: Object.assign({}, J.ads, {users_with_imps:P(J.ads.users_with_imps),
       placements:M(J.ads.placements||{}, (v)=>({imps:P(v.imps), rev_usd:P(v.rev_usd), users:P(v.users)})),
-      imps_per_user_hist:M(J.ads.imps_per_user_hist||{}, P)}),
+      imps_per_user_hist:M(J.ads.imps_per_user_hist||{}, P),
+      // 배치의 종류는 OS 와 무관한 성질이라 두 OS 합으로 정한다(고른 OS 에 노출이 없어도 이름이 남는다)
+      place_fmt:M(J.ads.place_fmt||{}, (o)=>M(o, (p)=>(p[0]||0)+(p[1]||0))),
+      imps_hist_fmt:M(J.ads.imps_hist_fmt||{}, (h)=>M(h, P))}),
+    ad_fmt_daily: J.ad_fmt_daily || null,            // {날짜: {종류: [노출, 매출, 시청 유저](쌍 셋 평탄)}} — 원 배열 그대로(고른 날짜만 OS 로 펼친다). 재집계 전 산출이면 null → 종류 칩을 숨긴다
     ads_daily: M(J.ads_daily||{}, (d)=>M(d, (ir)=>[P(ir[0]), P(ir[1])])),
     slices: M(J.slices||{}, (dim)=>M(dim, (v)=>({users:P(v.users), d1:[P(v.d1[0]), P(v.d1[1])], d7:[P(v.d7[0]), P(v.d7[1])],
       wins:P(v.wins), wins_ach:P(v.wins_ach!==undefined?v.wins_ach:v.wins), fails:P(v.fails), revenue_usd:P(v.revenue_usd), payers:P(v.payers)}))),
@@ -996,12 +1007,14 @@ function render(){
   $('gen').textContent = `${synth?'⚠ 합성 데이터 · ':''}산출 ${D.generated_at||''} · ${J.meta.game||game} · ${J.meta.date_from||''}~${J.meta.date_to||''} · 파일 ${fmt.n(J.meta.files)} · 행 ${fmt.n(J.meta.rows)}`;
   document.title = (synth?'[합성] ':'') + 'Group 1 일반 지표 보드';
   $('brandsub').textContent = `AppsFlyer raw · ${J.meta.instrumented_only?'계측 유저':'전체 유저'} · A/B 무관`;   // 게임마다 모집단이 다르다(sf 계측 한정 · cl 전체)
-  $('deflist').innerHTML = (J.meta.definitions||[]).map(d=>`<li>${esc(d)}</li>`).join('')
+  // 정합(유실 시도) 섹션을 뺐다(2026-12-15) — 산출의 integrity 와 정의 문장은 남아 있어 목록에서만 거른다
+  $('deflist').innerHTML = (J.meta.definitions||[]).filter(d=>!d.startsWith('유실 시도')).map(d=>`<li>${esc(d)}</li>`).join('')
     + '<li>레벨 축(현재 레벨 분포·히트맵)은 고른 구간의 약 1/10 폭(10의 배수)으로 묶는다. 원자료가 10레벨 단위라 구간 경계는 10 에 맞춰 스냅되고, 폭 × 10 지점부터는 한 칸(“N+”)으로 접는다.</li>'
     + '<li>코호트 카드 도구: 차트의 "Dn 커브 | 설치일별" 은 x 축을 경과일에서 설치일로 바꾸고, 표의 "핵심 열 | 전체" 는 모든 코호트 표에 같이 적용된다. 창(설치 후 k일까지) 은 도달률·결제·광고에 각각 있다.</li>'
     + (hasCohLv(J) ? `<li>진행·난이도 ◉ 설치 코호트 기준 = 기간에 설치한 신규 코호트(설치 당일 af_login)의 기록만 센다. 코호트 범위 Dn = 설치 당일~설치 후 n일(설치일 + n 이 데이터 마지막 날을 넘는 설치일은 뺀다) · '기간 마지막 날까지' = 기간 끝 날까지(${isFinite(cohCap(J)) ? `설치 후 최대 ${cohCap(J)}일, ` : ''}설치일마다 관찰 길이가 다르다). 도달 퍼널·레벨 이탈률은 늘 이 범위, 실패율은 '실패율 기준' 으로 활동일과 바꿔 본다. 레벨 이탈률(N) = (N 앞 레벨까지 깬 유저 − N 까지 깬 유저) ÷ N 앞 레벨까지 깬 유저 — 아직 그 레벨을 하는 중인 유저도 이탈로 센다.</li>` : '')
+    + (hasAdFmt(J) ? '<li>광고 종류 = MAX 광고 단위 ID → 리워드·전면·배너(KPI 탭과 같은 매핑) · 매핑에 없는 단위 = 기타. 노출/유저-일·시청 유저 비율의 분모는 광고 리포트가 온 날까지의 DAU(af_login) 합이다(광고는 하루 늦게 온다). af_login 이 활동 유저의 80% 미만인 날(계측 롤아웃)은 이 두 비율에서 뺀다.</li>' : '')
     + '<li>상단 OS 칩은 이 보드의 모든 카드에 적용된다. 전체 = iOS + Android 이며, 마일스톤 도달 일수(중앙값)만 합칠 수 없어 OS 별로 따로 계산한 값을 쓴다.</li>'
-    + (J.meta.exclude_banner ? `<li>이번 산출에서 제외한 배너 노출: ${fmt.n(J.meta.excluded_banner_imps)}</li>` : '') + `<li>유저 ${fmt.n(J.meta.users)} · KR 제외 ${fmt.n(J.meta.excluded_kr_users)}${J.meta.instrumented_only?` · 비계측(구버전) 제외 ${fmt.n(J.meta.excluded_not_instrumented_users)}`:''}${J.meta.reinstall_merged!=null?` · 재설치로 합친 ID ${fmt.n(J.meta.reinstall_merged)}`:''} · 유실 판정 표본 1/${J.meta.sample_mod} · 시작일 ${esc(J.meta.start||'-')}</li>`;
+    + (J.meta.exclude_banner ? `<li>이번 산출에서 제외한 배너 노출: ${fmt.n(J.meta.excluded_banner_imps)}</li>` : '') + `<li>유저 ${fmt.n(J.meta.users)} · KR 제외 ${fmt.n(J.meta.excluded_kr_users)}${J.meta.instrumented_only?` · 비계측(구버전) 제외 ${fmt.n(J.meta.excluded_not_instrumented_users)}`:''}${J.meta.reinstall_merged!=null?` · 재설치로 합친 ID ${fmt.n(J.meta.reinstall_merged)}`:''} · 시작일 ${esc(J.meta.start||'-')}</li>`;
   const ec = J.meta.event_counts||{}; const has = (n)=>(ec[n]||0)>0;
   renderFilters(J); renderLevelSeg(J);
   // 롤아웃 커버리지: 선택 기간 마지막 날 af_login 유저 ÷ 그날 인앱 이벤트가 있는 유저. 계측 유저 한정 빌드에서는 정의상 100% 에 가깝다.
@@ -1011,8 +1024,7 @@ function render(){
   if(J.meta.instrumented_only){ ban.hidden=false; ban.textContent=`모집단 = 계측 유저(af_login 1회 이상)만. 구버전 유저 ${fmt.n(J.meta.excluded_not_instrumented_users)}명은 전 지표에서 제외. 롤아웃이 끝나면 전원과 같아진다.`; }
   else if(cov!=null && cov<0.8 && has('af_login')){ ban.hidden=false; ban.textContent=`계측 롤아웃 중 — 마지막 날 af_login 커버리지 ${fmt.p(cov)} (${fmt.n(last.dau)}/${fmt.n(last.active_any)}). 접속·리텐션·클리어율은 신버전 유저만 반영한다.`; }
   else ban.hidden=true;
-  renderAccess(J, has, cov); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderPlaytime(J); renderIntegrity(J, has); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderSlices(J);
-  document.querySelector('#sec-integrity h2 .muted').innerHTML = 'attempt_count 갭 = 유실 시도(하한)' + ALL();
+  renderAccess(J, has); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderPlaytime(J); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderSlices(J);
   document.querySelector('#sec-slices h2 .muted').innerHTML = '핵심 지표를 차원별로' + ALL();
   modalFill();       // 모달 안 버튼(Dn 커브/설치일별 등)이 부른 render — 모달도 새 값으로
 }
@@ -1074,7 +1086,7 @@ const mod = {host:null, at:-1, grp:null};      // at = 누른 카드 순번(닫�
 const MOD_GROUP_MIN_H = 100;                    // 묶음 안 차트 최소 높이 — 한 화면에 다 들어가게 단독(BIG.minH)보다 낮춘다(1280×720 창에서도 다음날 묶음이 한 화면)
 function modalFilterText(sc){
   const days = allDays(D.games[game]);
-  const allTime = sc.querySelector('h3 .all') || mod.host==='integrity';      // ◌ 표시 카드 · 정합 섹션(◌ 가 섹션 제목에 있다)은 기간 칩과 무관
+  const allTime = sc.querySelector('h3 .all');      // ◌ 표시 카드는 기간 칩과 무관
   const parts = [cohOsLabel(), rangeOn() && !allTime ? `${rng.from||days[0]} ~ ${rng.to||days[days.length-1]}` : '전체 기간'];
   if(mod.host==='progress' && sc.querySelector('h3').textContent.includes(lvLabel())) parts.push(lvLabel());   // 레벨 구간을 따르는 카드만
   return parts.map(esc).join(' · ');
@@ -1142,18 +1154,15 @@ document.addEventListener('click', (e)=>{
   window.addEventListener('resize', ()=>{ clearTimeout(resizeT); resizeT = setTimeout(modalFill, 120); });
 })();
 
-function renderAccess(J, has, cov){
+function renderAccess(J, has){
   const days = daysIn(J); const last = days[days.length-1]; const d = J.daily;
   const sum = (k)=>days.reduce((a,x)=>a+(d[x][k]||0),0);
+  // 네 개만(2026-12-15) — 기간 유저·af_login 커버리지·유저-일 합·광고 노출은 뺐다(커버리지가 낮을 때는 위쪽 #rollout 안내가 뜬다)
   $('tiles').innerHTML = [
-    tile('기간 유저'+(rangeOn()?' ◌':''), fmt.n(J.meta.users), rangeOn()?'':`${days.length}일`, rangeOn()?'전체 기간 기준 — 기간 칩과 무관':'시작일 이후 인앱 이벤트가 있는 유저'),
-    tile('마지막 날 DAU', has('af_login')?fmt.n(d[last]?.dau):'–', has('af_login')?`${last||'–'} · 활동 ${fmt.n(d[last]?.active_any)}`:'af_login 미수신', 'DAU = 그날 af_login 유저 · 활동 = 그날 인앱 이벤트가 있는 유저'),
-    tile('af_login 커버리지', cov!=null?fmt.p(cov):'–', !J.meta.instrumented_only&&cov!=null&&cov<0.8?'롤아웃 중':'', (J.meta.instrumented_only?'계측 유저 한정 · ':'')+'af_login 유저 ÷ 활동 유저'),
     tile('설치(기간 합)', fmt.n(sum('installs')), '', 'Install Time 기준'),
-    tile('유저-일 합(기간)', fmt.n(sum('dau')), '', 'Σ DAU · 매출/유저-일의 분모'),
+    tile('마지막 날 DAU', has('af_login')?fmt.n(d[last]?.dau):'–', has('af_login')?`${last||'–'} · 활동 ${fmt.n(d[last]?.active_any)}`:'af_login 미수신', 'DAU = 그날 af_login 유저 · 활동 = 그날 인앱 이벤트가 있는 유저'),
     tile('결제자'+(rangeOn()?' ◌':''), fmt.n(J.monetization.payers), `전환 ${fmt.p(ratio(J.monetization.payers, J.meta.users),2)}`),
     tile('매출(기간 합)', fmt.usd(sum('revenue_usd')), rangeOn()?`결제 ${fmt.n(sum('purchases'))}건`:`유저당 매출(기간) ${fmt.usd(ratio(sum('revenue_usd'), J.meta.users)||0)}`),
-    tile('광고 노출(기간 합)', fmt.n(sum('ad_imps')), `수익 ${fmt.usd(sum('ad_rev_usd'))}`),
   ].join('');
   const out = [];
   if(has('af_login')){
@@ -1342,13 +1351,14 @@ function renderProgress(J, has){
   const sigKeys = lv.filter(sig);
   const prevSig = (l)=>{ let p = 0; for(const k of sigKeys){ if(k>=l) break; p = k; } return p; };
   lvt.ctx = {J, days: daysIn(J), hasFail: has('level_fail') && (cohBasis || !!J.plays_daily), hasNd,
-             coh: cohBasis ? {T: CL.T} : null, sig, prevSig};
+             coh: cohBasis ? {T: CL.T} : null, sig, prevSig, beside: !!CL};      // beside = 레벨 이탈률 전체 표가 왼쪽에 있다
   if(![...lvf.rows, ...lvn.rows, ...lvc.rows].some(r=>r.level===lvt.level))
     lvt.level = lvf.rows.length ? tabSorted(lvf)[0].level : (lvc.rows.length ? tabSorted(lvc)[0].level : (lvn.rows.length ? tabSorted(lvn)[0].level : null));
   // 배치(2026-11-07, 팀장님 지시) — 벽 TOP 10 제거 · 왼쪽 그래프, 오른쪽 같은 지표의 표 · 그 아래 레벨 추이(두 표의 행 클릭과 연동).
   //   ┌ 실패율 그래프 ───┐ ┌ 실패율 전체 표 ───┐
-  //   ├ 다음날 이탈 그래프 ┤ ├ 다음날 이탈 전체 표 ┤
-  //   └ 레벨 추이: 실패율 · 다음날 이탈률 ─────┘
+  //   ├ 레벨 이탈률 그래프 ──(한 줄 전체)──────┤      2026-12-15
+  //   ├ 레벨 이탈률 전체 표 ┤ ├ 레벨 추이(그래프 세로로) ┤      행을 누르면 옆 추이가 바뀐다
+  //   └ ▸ 참고: 다음날 이탈률 그래프 | 전체 표 ───┘
   out.push('<div class="lvbrk"></div>');
   if(has('level_fail')){
     // 레벨별 실패율 그래프 — 클리어율 그래프를 판 기준 실패율로 바꿨다(2026-11-05).
@@ -1375,7 +1385,7 @@ function renderProgress(J, has){
     // 실패 없는 게임 — 사유 문구는 한 줄 전체. 반 폭이면 다음날 이탈률 그래프가 옆으로 밀려 그래프·표 짝이 어긋난다
     out.push(card('레벨별 실패율', empty(notSent(J,'level_fail') ? notSentMsg(J,'level_fail') : 'level_fail 이벤트가 아직 없음 — 계측 빌드 배포 뒤부터'), 'span2'));
   }
-  // ◉ 레벨 이탈률 그래프·전체 표 — 실패율 짝 다음 줄. 그래프 = 도달 20+ · 구간 안 · 전체 구간이면 도달 퍼널과 같은 0.5% 절단.
+  // ◉ 레벨 이탈률 그래프·전체 표 — 실패율 짝 다음 줄(그래프 한 줄 전체, 그 아래 표 | 추이). 그래프 = 도달 20+ · 구간 안 · 전체 구간이면 도달 퍼널과 같은 0.5% 절단.
   const LC_GRP = ' data-grp="lc"';
   const LC_DEF = '(N 앞 레벨까지 깬 유저 − N 까지 깬 유저) ÷ N 앞 레벨까지 깬 유저 · 아직 그 레벨을 하는 중인 유저도 이탈로 센다';
   if(!CL){
@@ -1386,9 +1396,9 @@ function renderProgress(J, has){
     const none = lcMsg || `이 구간에 도달 ${LVF_LOW_N} 이상 레벨 없음 — 구간·기간을 넓힌다`;
     out.push(card(`${COH}레벨 이탈률 <span class="muted">설치 코호트 ${sc} · ${lvLabel()} · ${LC_DEF} · 도달 ${LVF_LOW_N}+ · ${fmt.n(lp.length)}개 레벨${loopNote(lp.map(r=>r.level))}</span>`,
       lp.length ? lineChart([{name:'레벨 이탈률', color:'var(--c4)', points:lp.map(r=>[r.level, r.lc])}],
-                            {labels:lp.map(r=>lvKeyLabel(r.level)), ymax, yfmt:(v)=>fmt.p(v), tall:true, tips:lp.map(r=>`이탈 ${fmt.n(r.gone)} / 도달 ${fmt.n(r.rp)}`)})
-                : empty(none), 'lvhalf', LC_GRP));
-    out.push(card(`${COH}레벨 이탈률 전체 표 <span class="muted">설치 코호트 ${sc} · ${lvLabel()} · 이탈률 = ${LC_DEF} · 도달 = 앞 레벨까지 깬 유저(첫 행은 코호트 유저) · 통과 = 이 레벨까지 깬 유저 · ${fmt.n(lvc.rows.length)}개 레벨 · 도달 ${LVF_LOW_N} 미만 행은 흐리게(비율 정렬 땐 뒤로) · '(시작–끝)' = 기록이 없는 레벨을 묶은 범위 · 통과 0 = 아직 아무도 못 깬 레벨 · 행을 누르면 아래 레벨 추이${loopNote(lvc.rows.map(r=>r.level))}</span>`,
+                            {labels:lp.map(r=>lvKeyLabel(r.level)), ymax, yfmt:(v)=>fmt.p(v), wide:WIDE_MQ.matches, tall:!WIDE_MQ.matches, tips:lp.map(r=>`이탈 ${fmt.n(r.gone)} / 도달 ${fmt.n(r.rp)}`)})
+                : empty(none), 'span2', LC_GRP));
+    out.push(card(`${COH}레벨 이탈률 전체 표 <span class="muted">설치 코호트 ${sc} · ${lvLabel()} · 이탈률 = ${LC_DEF} · 도달 = 앞 레벨까지 깬 유저(첫 행은 코호트 유저) · 통과 = 이 레벨까지 깬 유저 · ${fmt.n(lvc.rows.length)}개 레벨 · 도달 ${LVF_LOW_N} 미만 행은 흐리게(비율 정렬 땐 뒤로) · '(시작–끝)' = 기록이 없는 레벨을 묶은 범위 · 통과 0 = 아직 아무도 못 깬 레벨 · 행을 누르면 레벨 추이가 그 레벨로 바뀐다${loopNote(lvc.rows.map(r=>r.level))}</span>`,
       `<div id="lvchurn" class="mfill">${lcMsg ? empty(lcMsg) : tabBody(lvc)}</div>`, 'lvhalf', LC_GRP));
   }
   out.push(lvtCard());
@@ -1502,24 +1512,6 @@ function renderPlay(J){
   $('play').innerHTML = out.join('');
 }
 
-function renderIntegrity(J, has){
-  if(notSent(J,'attempt_count')){ $('itiles').innerHTML=''; $('integrity').innerHTML=card('유실 시도', empty(notSentMsg(J,'attempt_count'))); return; }
-  // level_fail 이 없으면 클리어 전 시도 번호(재시작 등)가 전부 '빠진 번호' 로 잡혀 유실처럼 보인다(rr) — 판정하지 않는다
-  if(notSent(J,'level_fail')){ $('itiles').innerHTML=''; $('integrity').innerHTML=card('유실 시도', empty(notSentMsg(J,'level_fail')+' — 유실 판정은 실패의 attempt_count 가 있어야 한다')); return; }
-  const I = J.integrity; const tot = I.observed+I.lost; const rate = ratio(I.lost, tot);
-  $('itiles').innerHTML = [
-    tile('관측 시도(표본)', fmt.n(I.observed), '', `유저 1/${I.sample_mod} 표본`),
-    tile('유실 시도(하한)', fmt.n(I.lost), rate!=null?`${fmt.p(rate,2)} of 시도`:'–'),
-    tile('판정', rate==null?'–':(rate<0.03?'양호':rate<0.08?'주의':'점검'), '', '유실 3% 미만 양호 · 8% 미만 주의 · 그 이상 점검 — 기준선은 배포 2주 뒤 확정'),
-  ].join('');
-  const out=[];
-  const bv = Object.entries(I.by_app_version||{}).sort((a,b)=>(b[1][0]+b[1][1])-(a[1][0]+a[1][1]));
-  out.push(card('앱버전별 유실율 <span class="muted">버전 간 급변 = 계측 회귀 후보</span>', bv.length?table(['앱버전','관측','유실','유실율'], bv.map(([v,[o,l]])=>[esc(v), fmt.n(o), fmt.n(l), `${fmt.p(ratio(l,o+l),2)} ${hbar(ratio(l,o+l)||0,0.15)}`])):empty('attempt_count 가 있는 이벤트 없음')));
-  const bl = Object.entries(I.by_level||{}).map(([l,[o,ls]])=>({l:Number(l),o,ls,r:ratio(ls,o+ls)})).filter(x=>x.o+x.ls>=30).sort((a,b)=>b.r-a.r).slice(0,12);
-  out.push(card('레벨별 유실율 TOP <span class="muted">시도 30+</span>', bl.length?table(['레벨','관측','유실','유실율'], bl.map(x=>[`LV ${lvKeyLabel(x.l)}`, fmt.n(x.o), fmt.n(x.ls), fmt.p(x.r,2)])):empty('표본 부족')));
-  $('integrity').innerHTML = out.join('');
-}
-
 function renderMoney(J){
   const M = J.monetization; const days=daysIn(J); const rev=days.reduce((a,x)=>a+(J.daily[x].revenue_usd||0),0);
   const revAll=allDays(J).reduce((a,x)=>a+(J.daily[x].revenue_usd||0),0);
@@ -1583,54 +1575,118 @@ function renderPayCohort(J){
     agg:(sub,k)=>cohAggDay(sub,k,end,(c,k)=>arrAt(c.pay,k),(c)=>c.n), pct:true, yfmt:(v)=>fmt.p(v,1), tip:(X)=>`${fmt.n(X.num)}/${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 누적 결제 전환율`});
 }
 
+// ── 광고 종류(2026-12-15) — 리워드·전면·배너. 배너 노출이 압도적으로 많아 전 종류 평균으로는 리워드·전면이 안 보인다.
+//    산출 ad_fmt_daily · ads.place_fmt · ads.imps_hist_fmt · 코호트 행 adf·iaf·avf(metrics, 단위 매핑 = kpi/config.py). 없으면(재집계 전 산출) 칩을 숨기고 예전 카드 그대로.
+//    칩을 따르는 것 = 일별 그래프·유저당 노출 분포·코호트 커브·코호트 배치 표. 종류별 표 둘과 배치 목록은 늘 전 종류. URL 초기 상태: ?adfmt=rewarded|interstitial|banner|all
+const AD_FMTS = [['rewarded','리워드'],['interstitial','전면'],['banner','배너'],['other','기타']];
+const adk = {sel:'rewarded'};
+(function(){ const v = new URLSearchParams(location.search).get('adfmt'); if(['rewarded','interstitial','banner','all'].includes(v)) adk.sel = v; })();
+const hasAdFmt = (J)=>!!J.ad_fmt_daily && Array.isArray(J.meta.ad_formats);
+const adFmtState = (J, f)=> f==='banner' && J.meta.exclude_banner ? 'excluded' : (f==='other' || J.meta.ad_formats.includes(f) ? 'on' : 'none');
+const adFmtSel = (J)=> !hasAdFmt(J) || adk.sel==='all' || adFmtState(J, adk.sel)!=='on' ? 'all' : adk.sel;      // 이 게임에 없는 종류를 고른 채 게임을 바꾸면 전체로
+const adFmtLabel = (f)=> f==='all' ? '전체' : (AD_FMTS.find(x=>x[0]===f)||[f,f])[1];
+const adFmtTail = (f)=> f==='all' ? '' : ` · ${adFmtLabel(f)}`;
+const plFmt = (J, p)=>Object.entries((J.ads.place_fmt||{})[p]||{}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+const plFmtText = (J, p)=>plFmt(J, p).map(adFmtLabel).join('·') || '–';
+const usdFix = (v, d)=>v==null ? '–' : '$'+v.toFixed(d);      // eCPM 은 배너 $0.2 ~ 리워드 $50 이라 늘 소수 둘째 자리(fmt.usd 는 10 이상이면 정수)
+const AD_FMT_WHY = {excluded:'화면에 안 보이는 자동 갱신 배너 — 일반 보드는 뺀다', none:'이 게임에는 이 종류의 광고 단위가 없다'};
+function renderAdFmtSeg(J){
+  const el = $('adfseg'), on = hasAdFmt(J), sel = adFmtSel(J);
+  el.style.display = on ? '' : 'none';
+  el.innerHTML = !on ? '' : ['rewarded','interstitial','banner','all'].map(f=>{ const st = f==='all' ? 'on' : adFmtState(J, f);
+    return `<button type="button" data-adf="${f}" aria-pressed="${f===sel}"${st==='on'?'':` disabled title="${AD_FMT_WHY[st]}"`}>${adFmtLabel(f)}</button>`; }).join('');
+}
+document.addEventListener('click', (e)=>{ const b = e.target.closest('button[data-adf]'); if(!b || b.disabled) return; adk.sel = b.dataset.adf; render(); });
+// 종류별 표 두 개(활동일·코호트)의 줄 — 리워드·전면·배너·기타(값이 있을 때만)·전체. cells(f) = 이름 뺀 칸들, n = 그 칸 수
+function adFmtRows(J, hasOther, n, cells){
+  const out = [];
+  for(const [f, nm] of AD_FMTS){ const st = adFmtState(J, f);
+    if(st==='none' || (f==='other' && !hasOther)) continue;
+    out.push([nm, ...(st==='excluded' ? [`<span class="muted" title="${AD_FMT_WHY.excluded}">제외</span>`, ...Array(n-1).fill('–')] : cells(f))]); }
+  return [...out, ['전체', ...cells('all')]];
+}
+// 활동일 기준 종류별 표 — KPI 탭 '광고 종류별' 과 같은 열. 노출/유저-일·시청 비율만 날짜를 거른다(분자·분모 같이):
+//   광고 리포트가 안 온 날(> ad_last_date) — 광고는 하루 늦게 와서 마지막 날은 DAU 만 있다. 넣으면 낮게 나온다.
+//   af_login 이 활동 유저의 80% 미만인 날(위쪽 롤아웃 안내와 같은 기준) — 광고 본 유저가 DAU 보다 많아진다(sf 09-11 시청 비율 1462.7%).
+function adFmtCard(J, days){
+  const last = (J.retention||{}).ad_last_date, came = days.filter(d=>last && d<=last);
+  const ok = came.filter(d=>(J.daily[d].dau||0) >= 0.8*(J.daily[d].active_any||0)), low = came.length-ok.length;
+  const sumBy = (ds)=>{ const T = {}; ds.forEach(d=>Object.entries(J.ad_fmt_daily[d]||{}).forEach(([f,x])=>{ const t = T[f]||(T[f]=[0,0,0]); for(let i=0;i<3;i++) t[i] += osPick([x[2*i]||0, x[2*i+1]||0]); })); return T; };
+  const allOf = (T)=>Object.values(T).reduce((a,t)=>[a[0]+t[0], a[1]+t[1], null], [0,0,null]);      // 시청 유저는 더하지 않는다 — 한 유저가 여러 종류를 본다
+  const T = sumBy(days), R = low || came.length<days.length ? sumBy(ok) : T, all = allOf(T), allR = allOf(R), dau = ok.reduce((a,d)=>a+(J.daily[d].dau||0), 0);
+  const cells = (f)=>{ const t = f==='all' ? all : (T[f]||[0,0,0]), r = f==='all' ? allR : (R[f]||[0,0,0]);
+    return [fmt.n(t[0]), fmt.f(ratio(r[0],dau),2), r[2]==null?'–':fmt.p(ratio(r[2],dau)), fmt.usd(t[1]), usdFix(ratio(t[1]*1000,t[0]),2), fmt.p(ratio(t[1],all[1]))]; };
+  return card(`광고 종류별 <span class="muted">유저-일 = 광고 리포트가 온 날(~${last||'-'})의 DAU(af_login) 합 · 시청 유저 비율 = 그날 그 종류를 본 유저 ÷ 그날 DAU(날짜별로 더해 나눔) · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다${low?` · af_login 이 활동 유저의 80% 미만인 ${low}일(계측 롤아웃)은 이 두 비율에서 뺐다`:''}</span>`,
+    Object.keys(J.ad_fmt_daily).length ? table(['종류','노출','노출/유저-일','시청 유저 비율','매출','eCPM','매출 비중'], adFmtRows(J, !!T.other, 6, cells)) : empty('광고 리포트 없음'));
+}
+
 function renderAds(J){
-  const A = J.ads; const days=daysIn(J); const out=[];
+  const A = J.ads; const days=daysIn(J); const out=[]; const F = hasAdFmt(J), sel = adFmtSel(J);
+  renderAdFmtSeg(J); $('ads').classList.toggle('two', F); $('adcoh').classList.toggle('two', F);      // 종류별 표가 들어가면 카드가 넷 — 두 줄에 둘씩
   $('ads-sub').textContent = J.meta.exclude_banner ? `전면·리워드만 · 배너(배치 없음) 제외 ${fmt.n(J.meta.excluded_banner_imps)} 노출` : '광고 수익 리포트 · Placement';
+  if(F) out.push(adFmtCard(J, days));
   let pl;
   if(rangeOn() && J.ads_daily){ const agg={}; days.forEach(dd=>Object.entries(J.ads_daily[dd]||{}).forEach(([p,[i,r]])=>{const a=agg[p]||(agg[p]={imps:0,rev_usd:0,users:null}); a.imps+=i; a.rev_usd+=r;})); pl=Object.entries(agg); }
   else pl = Object.entries(A.placements||{});
   pl.sort((a,b)=>b[1].imps-a[1].imps); const pmax = pl.length?pl[0][1].imps:0;
   // Placement 가 빈 행은 배너다(2026-09-14 확인: 플랫폼별 세 광고 단위 중 전면·리워드가 아닌 하나, eCPM $0.11, 클라가 배너엔 배치를 넘기지 않음)
   const PLACEMENT_LABEL = {'(none)': '배너 (배치 없음)'};
-  out.push(card('배치별 노출·유저·수익', pl.length?table(['배치','노출','유저'+(rangeOn()?' ◌':''),'노출/유저','수익','eCPM'], pl.map(([k,v])=>{const users=v.users??(A.placements[k]||{}).users; return [esc(PLACEMENT_LABEL[k]||k), `${fmt.n(v.imps)} ${hbar(v.imps,pmax)}`, fmt.n(users), rangeOn()?'–':fmt.f(ratio(v.imps,users)), fmt.usd(v.rev_usd), fmt.usd(ratio(v.rev_usd*1000,v.imps)||0)];})):empty('광고 리포트 없음')));
-  const ih = A.imps_per_user_hist||{}; const order=['1','2-5','6-10','11-20','21+'];
-  out.push(card(`유저당 노출 분포 <span class="muted">광고 본 유저 ${fmt.n(A.users_with_imps)}</span>`+ALL(), order.some(k=>ih[k])?barChart(order.map(k=>({label:k,value:ih[k]||0})),{}):empty('–')));
-  out.push(card('일별 노출 · 광고 수익', lineChart([{name:'노출',color:'var(--c1)',points:days.map(x=>[x,J.daily[x].ad_imps])},{name:'수익 $×100',color:'var(--c2)',points:days.map(x=>[x,(J.daily[x].ad_rev_usd||0)*100])}],{labels:days.map(x=>x.slice(5))})));
+  out.push(card('배치별 노출·유저·수익', pl.length?table(['배치',...(F?['종류']:[]),'노출','유저'+(rangeOn()?' ◌':''),'노출/유저','수익','eCPM'], pl.map(([k,v])=>{const users=v.users??(A.placements[k]||{}).users; return [esc(PLACEMENT_LABEL[k]||k), ...(F?[plFmtText(J,k)]:[]), `${fmt.n(v.imps)} ${hbar(v.imps,pmax)}`, fmt.n(users), rangeOn()?'–':fmt.f(ratio(v.imps,users)), fmt.usd(v.rev_usd), fmt.usd(ratio(v.rev_usd*1000,v.imps)||0)];})):empty('광고 리포트 없음')));
+  const order=['1','2-5','6-10','11-20','21+'];
+  const ih = sel==='all' ? (A.imps_per_user_hist||{}) : (A.imps_hist_fmt[sel]||{}), seen = sel==='all' ? A.users_with_imps : order.reduce((a,k)=>a+(ih[k]||0),0);
+  out.push(card(`유저당 노출 분포${adFmtTail(sel)} <span class="muted">광고 본 유저 ${fmt.n(seen)}</span>`+ALL(), order.some(k=>ih[k])?barChart(order.map(k=>({label:k,value:ih[k]||0})),{}):empty('–')));
+  const day = (x)=>{ if(sel==='all') return [J.daily[x].ad_imps, J.daily[x].ad_rev_usd||0]; const t = (J.ad_fmt_daily[x]||{})[sel]||[]; return [osPick([t[0]||0,t[1]||0]), osPick([t[2]||0,t[3]||0])]; };
+  out.push(card(`일별 노출 · 광고 수익${adFmtTail(sel)}`, lineChart([{name:'노출',color:'var(--c1)',points:days.map(x=>[x,day(x)[0]])},{name:'수익 $×100',color:'var(--c2)',points:days.map(x=>[x,day(x)[1]*100])}],{labels:days.map(x=>x.slice(5))})));
   $('ads').innerHTML = out.join('');
 }
 
-// ── 광고 코호트 — 임프레션·광고매출/유저-일(창) · IAA ARPDAU(Dn) · eCPM · 실패 광고/클리어 100판 · 배치별. 성숙 기준 = 광고 리포트 마지막 날 ──
+// ── 광고 코호트 — 종류별 비교 표·임프레션·광고매출/유저-일(창) · IAA ARPDAU(Dn) · eCPM · 실패 광고/클리어 100판 · 배치별. 성숙 기준 = 광고 리포트 마지막 날 ──
 const isFailPl = (pl)=>/fail|restart/i.test(pl);
 const adImp = (c,k,pl)=>{ if(!c.adp) return 0; if(pl) return arrAt(c.adp[pl],k); let s=0; for(const p in c.adp) s+=arrAt(c.adp[p],k); return s; };
 const iaaAt = (c,k)=>arrAt(c.iaa,k)-(k?arrAt(c.iaa,k-1):0);          // 누적 IAA 의 일차 차분 = 설치 후 k일째 광고 매출
+// 종류별(2026-12-15) — 설치 후 k일째 그 종류의 노출·매출·본 코호트 유저. 'all' = 전 종류
+const adfAt = (c,k,f)=> f==='all' ? adImp(c,k) : arrAt((c.adf||{})[f],k);
+const iafAt = (c,k,f)=> f==='all' ? iaaAt(c,k) : arrAt((c.iaf||{})[f],k);
+const avfAt = (c,k,f)=>arrAt((c.avf||{})[f],k);
 function renderAdsCohort(J){
   const R = J.retention||{}; const MAXD = R.max_day||28; const rows = cohRows(J); const end = R.ad_last_date; const K = coh.win.ads;
   $('adswin').innerHTML = `<span class="muted small">창</span><select data-coh-win="ads" aria-label="집계 창">${['all',0,1,3,7,14].map(w=>`<option value="${w}" ${String(w)===String(K)?'selected':''}>${winLabel(w)}</option>`).join('')}</select>`;
   $('adcoh-sub').textContent = `◉ 성숙 기준 = 광고 데이터 마지막 날 ${end||'-'}${J.meta.exclude_banner?' · 배너 제외':''}`;
   if(!R.iaa_available){ $('adtiles').innerHTML=''; $('adcoh').innerHTML=card('광고 코호트', empty('광고 수익 리포트가 없어 표시할 수 없습니다')); return; }
   if(!cohReady(R)){ $('adtiles').innerHTML=''; $('adcoh').innerHTML=card('광고 코호트', empty(cohEmptyMsg(R))); return; }
+  const F = hasAdFmt(J), sel = adFmtSel(J), tail = adFmtTail(sel);          // 새 칸이 없는 산출이면 sel = 'all' — 아래가 전부 예전 그대로다
   const W = (numAt, denAt)=>cohAggWin(rows, K, end, numAt, denAt, MAXD);
   const imp = W((c,k)=>adImp(c,k), activeAt);
   const rev = W(iaaAt, activeAt);
   const ecpm = {v: imp.num ? rev.num/imp.num*1000 : null, den: imp.num, num: rev.num};
   const fail = W((c,k)=>{ let s=0; if(c.adp) for(const p in c.adp) if(isFailPl(p)) s+=arrAt(c.adp[p],k); return s; }, (c,k)=>arrAt(c.clr,k)/100);
   $('adtiles').innerHTML = [
+    ...(F ? [] : [      // 종류를 나눌 수 있으면 아래 비교 표가 대신한다(전체 줄 = 같은 값)
     cohTile('임프레션/유저-일', winLabel(K), imp, v=>v.toFixed(1), X=>`${fmt.n(X.den)} 유저-일`),
     cohTile('광고매출/유저-일', `${winLabel(K)} · IAA $`, rev, v=>'$'+v.toFixed(4), X=>`${fmt.n(X.den)} 유저-일`),
-    cohTile('eCPM', '광고매출 / 임프레션 × 1000', ecpm, v=>'$'+v.toFixed(2), X=>`${fmt.n(X.den)} 임프`),
+    cohTile('eCPM', '광고매출 / 임프레션 × 1000', ecpm, v=>'$'+v.toFixed(2), X=>`${fmt.n(X.den)} 임프`)]),
     cohTile('실패 광고 / 클리어 100판', 'fail·restart 배치 임프레션 — 실패율 대리 지표', fail, v=>v.toFixed(2), X=>`${fmt.n(Math.round(X.den*100))} 클리어`),
   ].join('');
-  const pls = [...new Set(rows.flatMap(c=>Object.keys(c.adp||{})))];
+  const pls = [...new Set(rows.flatMap(c=>Object.keys(c.adp||{})))].filter(pl=>sel==='all' || plFmt(J, pl)[0]===sel);
   const perPl = pls.map(pl=>({pl, X:W((c,k)=>adImp(c,k,pl), activeAt)})).sort((a,b)=>b.X.num-a.X.num);
+  const plTot = sel==='all' ? imp.num : perPl.reduce((a,r)=>a+r.X.num, 0);
   const ks=[]; for(let k=0;k<=MAXD;k++) ks.push(k);
   const out=[];
-  out.push(cohChartCard('ads', rows, {title:'임프레션/활성유저', sub:`그날 접속한 유저 1명당 광고 임프레션(전 배치) · ${cohOsLabel()}`, xs:ks.map(k=>({key:k,label:'D'+k})),
-    agg:(sub,k)=>cohAggDay(sub,k,end,(c,k)=>adImp(c,k),activeAt), yfmt:(v)=>v.toFixed(0), tip:(X)=>`임프 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 임프레션/활성유저`}));
-  out.push(cohChartCard('arpdau', rows, {title:'IAA ARPDAU', color:'var(--c2)', sub:`그날 접속한 유저 1명당 광고 매출(전 배치) · ${cohOsLabel()}`, xs:ks.map(k=>({key:k,label:'D'+k})),
-    agg:(sub,k)=>cohAggDay(sub,k,end,iaaAt,activeAt), yfmt:(v)=>'$'+v.toFixed(3), tip:(X)=>`매출 ${fmt.usd(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} IAA ARPDAU`}));
-  out.push(card(`${COH}배치별 임프레션/유저-일<span class="muted">${winLabel(K)} · ${cohOsLabel()} · ⚑ = 실패·재시도 배치</span>`,
-    perPl.length ? table(['배치','/유저-일','비중'], perPl.map(r=>[esc(r.pl)+(isFailPl(r.pl)?' ⚑':''), r.X.v==null?'—':r.X.v.toFixed(2), imp.num?fmt.p(r.X.num/imp.num):'—']))
-                 : empty('광고 데이터가 있는 성숙 코호트가 없습니다.')));
+  if(F){
+    const cells = (f)=>{ const i = W((c,k)=>adfAt(c,k,f), activeAt), r = W((c,k)=>iafAt(c,k,f), activeAt), v = f==='all' ? null : W((c,k)=>avfAt(c,k,f), activeAt);
+      return [fmt.f(i.v,2), v ? fmt.p(v.v) : '–', usdFix(r.v,4), usdFix(ratio(r.num*1000, i.num),2), fmt.p(ratio(r.num, rev.num))]; };
+    out.push(card(`${COH}광고 종류별 비교 <span class="muted">${winLabel(K)} · ${cohOsLabel()} · 유저-일 = 그날 접속한 코호트 유저 합 · 시청 유저 비율 = 그날 그 종류를 본 코호트 유저 ÷ 유저-일 · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다</span>`,
+      imp.den ? table(['종류','임프/유저-일','시청 유저 비율','광고매출/유저-일','eCPM','매출 비중'], adFmtRows(J, rows.some(c=>(c.adf||{}).other), 5, cells))
+              : empty('광고 데이터가 있는 성숙 코호트가 없습니다.')));
+  }
+  const what = sel==='all' ? '(전 배치)' : `(${adFmtLabel(sel)}만)`, iw = W((c,k)=>adfAt(c,k,sel), activeAt).v, dec = iw!=null && iw<10 ? 2 : 0;      // 리워드·전면은 하루 몇 회라 정수 축이면 0·1 로만 보인다
+  out.push(cohChartCard('ads', rows, {title:'임프레션/활성유저'+tail, sub:`그날 접속한 유저 1명당 광고 임프레션${what} · ${cohOsLabel()}`, xs:ks.map(k=>({key:k,label:'D'+k})),
+    agg:(sub,k)=>cohAggDay(sub,k,end,(c,k)=>adfAt(c,k,sel),activeAt), yfmt:(v)=>v.toFixed(dec), tip:(X)=>`임프 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 임프레션/활성유저${tail}`}));
+  out.push(cohChartCard('arpdau', rows, {title:'IAA ARPDAU'+tail, color:'var(--c2)', sub:`그날 접속한 유저 1명당 광고 매출${what} · ${cohOsLabel()}`, xs:ks.map(k=>({key:k,label:'D'+k})),
+    agg:(sub,k)=>cohAggDay(sub,k,end,(c,k)=>iafAt(c,k,sel),activeAt), yfmt:(v)=>'$'+v.toFixed(3), tip:(X)=>`매출 ${fmt.usd(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} IAA ARPDAU${tail}`}));
+  out.push(card(`${COH}배치별 임프레션/유저-일${tail} <span class="muted">${winLabel(K)} · ${cohOsLabel()} · ⚑ = 실패·재시도 배치</span>`,
+    perPl.length ? table(['배치',...(F?['종류']:[]),'/유저-일','비중'], perPl.map(r=>[esc(r.pl)+(isFailPl(r.pl)?' ⚑':''), ...(F?[plFmtText(J, r.pl)]:[]), r.X.v==null?'—':r.X.v.toFixed(2), plTot?fmt.p(r.X.num/plTot):'—']))
+                 : empty(sel==='all' ? '광고 데이터가 있는 성숙 코호트가 없습니다.' : `이 범위에 ${adFmtLabel(sel)} 광고가 없습니다.`)));
   $('adcoh').innerHTML = out.join('');
 }
 
