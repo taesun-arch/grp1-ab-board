@@ -1605,7 +1605,9 @@ function adFmtRows(J, hasOther, n, cells){
     out.push([nm, ...(st==='excluded' ? [`<span class="muted" title="${AD_FMT_WHY.excluded}">제외</span>`, ...Array(n-1).fill('–')] : cells(f))]); }
   return [...out, ['전체', ...cells('all')]];
 }
-// 활동일 기준 종류별 표 — KPI 탭 '광고 종류별' 과 같은 열. 노출/유저-일·시청 비율만 날짜를 거른다(분자·분모 같이):
+// 종류별 표 두 개는 열이 같고 세는 유저만 다르다(2026-12-15): 전체 유저 = 고른 날짜에 접속한 유저 전부 · 신규 설치 유저 = 고른 날짜에 설치한 코호트의 설치 후 창 안
+const AD_FMT_COLS = ['종류','노출','노출/유저-일','시청 유저 비율','매출','eCPM','매출 비중'];
+// 활동일 기준 종류별 표(전체 유저) — KPI 탭 '광고 종류별' 과 같은 열. 노출/유저-일·시청 비율만 날짜를 거른다(분자·분모 같이):
 //   광고 리포트가 안 온 날(> ad_last_date) — 광고는 하루 늦게 와서 마지막 날은 DAU 만 있다. 넣으면 낮게 나온다.
 //   af_login 이 활동 유저의 80% 미만인 날(위쪽 롤아웃 안내와 같은 기준) — 광고 본 유저가 DAU 보다 많아진다(sf 09-11 시청 비율 1462.7%).
 function adFmtCard(J, days){
@@ -1616,8 +1618,8 @@ function adFmtCard(J, days){
   const T = sumBy(days), R = low || came.length<days.length ? sumBy(ok) : T, all = allOf(T), allR = allOf(R), dau = ok.reduce((a,d)=>a+(J.daily[d].dau||0), 0);
   const cells = (f)=>{ const t = f==='all' ? all : (T[f]||[0,0,0]), r = f==='all' ? allR : (R[f]||[0,0,0]);
     return [fmt.n(t[0]), fmt.f(ratio(r[0],dau),2), r[2]==null?'–':fmt.p(ratio(r[2],dau)), fmt.usd(t[1]), usdFix(ratio(t[1]*1000,t[0]),2), fmt.p(ratio(t[1],all[1]))]; };
-  return card(`광고 종류별 <span class="muted">유저-일 = 광고 리포트가 온 날(~${last||'-'})의 DAU(af_login) 합 · 시청 유저 비율 = 그날 그 종류를 본 유저 ÷ 그날 DAU(날짜별로 더해 나눔) · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다${low?` · af_login 이 활동 유저의 80% 미만인 ${low}일(계측 롤아웃)은 이 두 비율에서 뺐다`:''}</span>`,
-    Object.keys(J.ad_fmt_daily).length ? table(['종류','노출','노출/유저-일','시청 유저 비율','매출','eCPM','매출 비중'], adFmtRows(J, !!T.other, 6, cells)) : empty('광고 리포트 없음'));
+  return card(`광고 종류별 (전체 유저) <span class="muted">고른 기간에 접속한 유저 전부(예전 설치 유저 포함) · 유저-일 = 광고 리포트가 온 날(~${last||'-'})의 DAU(af_login) 합 · 시청 유저 비율 = 그날 그 종류를 본 유저 ÷ 그날 DAU(날짜별로 더해 나눔) · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다${low?` · af_login 이 활동 유저의 80% 미만인 ${low}일(계측 롤아웃)은 이 두 비율에서 뺐다`:''}</span>`,
+    Object.keys(J.ad_fmt_daily).length ? table(AD_FMT_COLS, adFmtRows(J, !!T.other, 6, cells)) : empty('광고 리포트 없음'));
 }
 
 function renderAds(J){
@@ -1640,7 +1642,7 @@ function renderAds(J){
   $('ads').innerHTML = out.join('');
 }
 
-// ── 광고 코호트 — 종류별 비교 표·임프레션·광고매출/유저-일(창) · IAA ARPDAU(Dn) · eCPM · 실패 광고/클리어 100판 · 배치별. 성숙 기준 = 광고 리포트 마지막 날 ──
+// ── 광고 코호트 — 종류별 표(신규 설치 유저)·임프레션·광고매출/유저-일(창) · IAA ARPDAU(Dn) · eCPM · 실패 광고/클리어 100판 · 배치별. 성숙 기준 = 광고 리포트 마지막 날 ──
 const isFailPl = (pl)=>/fail|restart/i.test(pl);
 const adImp = (c,k,pl)=>{ if(!c.adp) return 0; if(pl) return arrAt(c.adp[pl],k); let s=0; for(const p in c.adp) s+=arrAt(c.adp[p],k); return s; };
 const iaaAt = (c,k)=>arrAt(c.iaa,k)-(k?arrAt(c.iaa,k-1):0);          // 누적 IAA 의 일차 차분 = 설치 후 k일째 광고 매출
@@ -1661,7 +1663,7 @@ function renderAdsCohort(J){
   const ecpm = {v: imp.num ? rev.num/imp.num*1000 : null, den: imp.num, num: rev.num};
   const fail = W((c,k)=>{ let s=0; if(c.adp) for(const p in c.adp) if(isFailPl(p)) s+=arrAt(c.adp[p],k); return s; }, (c,k)=>arrAt(c.clr,k)/100);
   $('adtiles').innerHTML = [
-    ...(F ? [] : [      // 종류를 나눌 수 있으면 아래 비교 표가 대신한다(전체 줄 = 같은 값)
+    ...(F ? [] : [      // 종류를 나눌 수 있으면 아래 종류별 표가 대신한다(광고매출/유저-일은 IAA ARPDAU 커브로 본다)
     cohTile('임프레션/유저-일', winLabel(K), imp, v=>v.toFixed(1), X=>`${fmt.n(X.den)} 유저-일`),
     cohTile('광고매출/유저-일', `${winLabel(K)} · IAA $`, rev, v=>'$'+v.toFixed(4), X=>`${fmt.n(X.den)} 유저-일`),
     cohTile('eCPM', '광고매출 / 임프레션 × 1000', ecpm, v=>'$'+v.toFixed(2), X=>`${fmt.n(X.den)} 임프`)]),
@@ -1674,9 +1676,9 @@ function renderAdsCohort(J){
   const out=[];
   if(F){
     const cells = (f)=>{ const i = W((c,k)=>adfAt(c,k,f), activeAt), r = W((c,k)=>iafAt(c,k,f), activeAt), v = f==='all' ? null : W((c,k)=>avfAt(c,k,f), activeAt);
-      return [fmt.f(i.v,2), v ? fmt.p(v.v) : '–', usdFix(r.v,4), usdFix(ratio(r.num*1000, i.num),2), fmt.p(ratio(r.num, rev.num))]; };
-    out.push(card(`${COH}광고 종류별 비교 <span class="muted">${winLabel(K)} · ${cohOsLabel()} · 유저-일 = 그날 접속한 코호트 유저 합 · 시청 유저 비율 = 그날 그 종류를 본 코호트 유저 ÷ 유저-일 · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다</span>`,
-      imp.den ? table(['종류','임프/유저-일','시청 유저 비율','광고매출/유저-일','eCPM','매출 비중'], adFmtRows(J, rows.some(c=>(c.adf||{}).other), 5, cells))
+      return [fmt.n(i.num), fmt.f(i.v,2), v ? fmt.p(v.v) : '–', fmt.usd(r.num), usdFix(ratio(r.num*1000, i.num),2), fmt.p(ratio(r.num, rev.num))]; };
+    out.push(card(`${COH}광고 종류별 (신규 설치 유저) <span class="muted">고른 기간에 설치한 유저만 · ${winLabel(K)} · ${cohOsLabel()} · 유저-일 = 그날 접속한 코호트 유저 합 · 시청 유저 비율 = 그날 그 종류를 본 코호트 유저 ÷ 유저-일 · 전체 줄의 시청 비율은 한 유저가 여러 종류를 봐서 비운다</span>`,
+      imp.den ? table(AD_FMT_COLS, adFmtRows(J, rows.some(c=>(c.adf||{}).other), 6, cells))
               : empty('광고 데이터가 있는 성숙 코호트가 없습니다.')));
   }
   const what = sel==='all' ? '(전 배치)' : `(${adFmtLabel(sel)}만)`, iw = W((c,k)=>adfAt(c,k,sel), activeAt).v, dec = iw!=null && iw<10 ? 2 : 0;      // 리워드·전면은 하루 몇 회라 정수 축이면 0·1 로만 보인다
