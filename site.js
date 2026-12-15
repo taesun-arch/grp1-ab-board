@@ -64,14 +64,18 @@ window.GX = (function(){
     });
   }
   // ── 게임 순서 · 마케팅 종료 게임(2026-12-05) ──
-  // 산출(ua.lifecycle.attach)이 D.lifecycle = {키: {status, last_paid, start, rank}} 을 붙인다. rank = 최근 게임이 앞(UA 시작일 늦은 순).
-  // status 'dropped' = 마지막 유료(설치·광고비)에서 7일 지남 → 원시 수집을 멈춘 게임. 기록은 그대로 두고 게임 줄 끝 '마케팅 종료 N →' 뒤로 접는다.
+  // 산출(ua.lifecycle.attach)이 D.lifecycle = {키: {status, last_paid, last_on, spend7, start, rank}} 을 붙인다. rank = 최근 게임이 앞(UA 시작일 늦은 순).
+  // status 'dropped' = 최근 7일(오늘 UTC 빼고) 모두 하루 광고비 $100 이하(2026-12-15, 전엔 '마지막 유료 7일 지남') → 원시 수집을 멈춘 게임.
+  // last_on = 하루 광고비 $100 넘은 마지막 날('마지막 광고'), spend7 = {max, avg} 최근 7일 하루 광고비. 기록은 그대로 두고 게임 줄 끝 '마케팅 종료 N →' 뒤로 접는다.
   // lifecycle 이 없는 옛 산출이면 받은 순서 그대로·접기 없음.
   let LC = {};
   const OLD_KEY = 'grp1:oldGames';          // 펼침 상태 — 보드끼리 같이 쓴다(이 브라우저에 기억)
   function lifecycle(m){ LC = m || {}; return LC; }
   const isOld = k => (LC[k] || {}).status === 'dropped';
   const md = d => d ? String(d).slice(5) : '';
+  // '마지막 광고' = 하루 광고비 $100 넘은 마지막 날(last_on). 12-15 전 산출엔 last_on 이 없어 last_paid 로 대신한다.
+  const lastAd = L => { const d = L && ('last_on' in L ? L.last_on : L.last_paid); return d ? md(d) : '30일 넘음'; };
+  const spendMax = L => { const s = L && L.spend7; return s && s.max > 0 ? `(하루 최대 $${Math.round(s.max)})` : ''; };
   // 진행 게임(최근 순) 뒤에 마케팅 종료 게임(최근 순)
   function order(keys){
     const pos = new Map(keys.map((k, i) => [k, i]));
@@ -95,7 +99,7 @@ window.GX = (function(){
     let h = act.map(btn).join('');
     if (old.length) {
       const open = oldOpen() || !!(selected && isOld(selected));
-      h += `<button class="gx-oldtog" type="button" aria-expanded="${open}" title="최근 7일 광고비·유료 설치가 없어 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록">마케팅 종료 ${old.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button>`
+      h += `<button class="gx-oldtog" type="button" aria-expanded="${open}" title="최근 7일 광고비가 하루 $100 이하라 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록">마케팅 종료 ${old.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button>`
         + `<span class="gx-old"${open ? '' : ' hidden'}>${old.map(btn).join('')}</span>`;
     }
     nav.innerHTML = h;
@@ -118,7 +122,7 @@ window.GX = (function(){
     const L = LC[key];
     if (L && L.status === 'dropped') {
       if (!note && name) { note = document.createElement('div'); note.className = 'gx-dropnote'; name.insertAdjacentElement('afterend', note); }
-      if (note) { note.textContent = `마케팅 종료 · 마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} — 7일 넘게 광고비가 없어 수집을 멈췄습니다. 숫자는 멈춘 날까지의 기록입니다.`; note.hidden = false; }
+      if (note) { note.textContent = `마케팅 종료 · 마지막 광고 ${lastAd(L)} — 최근 7일 광고비가 하루 $100 이하${spendMax(L)}라 수집을 멈췄습니다. 숫자는 멈춘 날까지의 기록입니다.`; note.hidden = false; }
       document.querySelectorAll('.gx-games').forEach(nav => { if (nav.querySelector(`:scope > .gx-old [data-g="${key}"]`)) setOld(nav, true, false); });
     } else if (note) note.hidden = true;
   }
@@ -219,5 +223,5 @@ window.GX = (function(){
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   }
   return {GAMES, wireTheme, withHash, hero, posterBtn, esc, rememberGame, lastGame, prehero, b64, wantsPlain, tips,
-          lifecycle, order, gameNav, isOld};
+          lifecycle, order, gameNav, isOld, lastAd};
 })();

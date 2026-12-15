@@ -186,12 +186,12 @@ function wireOld(scope) {
       document.querySelectorAll('section.old').forEach(o => { if (o === sec) return;            // 벤토·브리핑 두 보기를 같이
         const ob = o.querySelector('.gx-oldtog'); ob.setAttribute('aria-expanded', String(open)); ob.querySelector('.gx-arrow').textContent = open ? '←' : '→'; o.querySelector('.oldbody').hidden = !open; }); }); });
 }
-const OLD_NOTE = '최근 7일 광고비·유료 설치가 없어 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록';
+const OLD_NOTE = '최근 7일 광고비가 하루 $100 이하라 수집을 멈춘 게임 — 숫자는 멈춘 날까지의 기록';
 
 function render(S) {
   const G = S.games || {};
   watchBox(S.unlisted);
-  // 순서 = 최근 게임이 앞(UA 시작일 늦은 순, 산출의 lifecycle.rank — 2026-12-05). 마케팅 종료 게임(마지막 유료 7일 지남)은 맨 아래 접힌 묶음으로
+  // 순서 = 최근 게임이 앞(UA 시작일 늦은 순, 산출의 lifecycle.rank — 2026-12-05). 마케팅 종료 게임(최근 7일 하루 광고비 $100 이하, 12-15)은 맨 아래 접힌 묶음으로
   GX.lifecycle(S.lifecycle);
   const order = GX.order(Object.keys(G)), live = order.filter(k => !GX.isOld(k)), olds = order.filter(k => GX.isOld(k));
   const LCi = k => (S.lifecycle || {})[k] || {};
@@ -247,7 +247,7 @@ function render(S) {
   if (olds.length) {
     const os_ = even(olds.length, 4); h = '';
     olds.forEach((k, i) => { const g = G[k].general, u = G[k].ua, L = LCi(k);
-      h += `<a class="t g" href="${g ? gen(k) : uaUrl(k)}" style="--gs:${os_[i]};--c:${C(k)}"><div class="head"><img src="${I(k)}" alt=""><div><div class="name" style="font-size:19px">${esc(G[k].name)}</div><div class="s">마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} · 수집 중지</div></div></div>
+      h += `<a class="t g" href="${g ? gen(k) : uaUrl(k)}" style="--gs:${os_[i]};--c:${C(k)}"><div class="head"><img src="${I(k)}" alt=""><div><div class="name" style="font-size:19px">${esc(G[k].name)}</div><div class="s">마지막 광고 ${GX.lastAd(L)} · 수집 중지</div></div></div>
         <div class="row3">${g ? `<div><div class="k">DAU · ${md(g.last)}</div><div class="mid">${num(g.dau)}</div></div><div><div class="k">D1 잔존</div><div class="mid">${pct(g.d1)}</div><div class="s">마지막 7코호트</div></div>`
           : `<div><div class="k">D1 ROAS · ${bn(u)}</div><div class="mid">${pct(u.d1)}</div><div class="s">설치 ${num(u.d1_n)}명</div></div>`}</div>
         ${g ? `<div class="spark">${spark(g.dau_spark, C(k), 56)}<div class="s">DAU 마지막 14일</div></div>` : ''}</a>`; });
@@ -285,7 +285,7 @@ function render(S) {
   if (olds.length) {
     const open = oldOpen();
     a += `<section class="blk old"><h2><button class="gx-oldtog" type="button" aria-expanded="${open}">마케팅 종료 ${olds.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button><small>${OLD_NOTE}</small></h2><div class="oldbody"${open ? '' : ' hidden'}>`
-      + olds.map(k => { const g = G[k].general, u = G[k].ua, L = LCi(k), sub = `마지막 광고 ${L.last_paid ? md(L.last_paid) : '30일 넘음'} · 수집 중지`;
+      + olds.map(k => { const g = G[k].general, u = G[k].ua, L = LCi(k), sub = `마지막 광고 ${GX.lastAd(L)} · 수집 중지`;
         return g ? `<a class="row" href="${gen(k)}" style="--c:${C(k)}">${who(k, sub)}
           ${m('DAU · ' + md(g.last), num(g.dau))}${m('설치', num(g.installs))}${m('D1 잔존', pct(g.d1), '코호트 ' + num(g.d1_n) + '명')}
           ${m('매출 · ' + md(g.rev_day), usd(g.rev), g.iaa ? 'IAP + 광고' : 'IAP (광고 없음)')}${m('', '')}
