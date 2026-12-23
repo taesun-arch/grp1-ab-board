@@ -259,7 +259,7 @@ function render(S) {
     + `<a class="t board" href="ua.html${hash}" style="--bc:#ff6fb5"><div class="k">MARKETING · UA</div><div class="name">UA · 마케팅 보드</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="kpi.html${hash}" style="--bc:#2fc79a"><div class="k">KPI · 획득~수익화</div><div class="name">KPI 보드</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="payback.html${hash}" style="--bc:#f0a040"><div class="k">ROAS FORECAST · 120일 회수 · 작업 중</div><div class="name">ROAS 예측</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
-    + `<a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7</div><div class="name">마케팅 보고서</div><div class="icons">${icons(window.LAUNCH_KEYS || [])}</div><span class="go">→</span></a>`
+    + `<a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7·D14</div><div class="name">마케팅 보고서</div><div class="icons">${icons(window.LAUNCH_KEYS || [])}</div><span class="go">→</span></a>`
     + `<a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><div class="icons">${icons(window.EXPERIMENT_KEYS || [])}</div><span class="go">→</span></a>`
     // GRP3 UA(2026-12-01) — 기존 UA 보드와 섞지 않는 별도 보기. 메인 숫자(벤토·브리핑)에는 넣지 않고 바로가기만
     + `<a class="t board" href="ua.html?grp=3${hash}" style="--bc:#9b5de5"><div class="k">GRP3 · UA (별도 보기)</div><div class="name">GRP3 UA</div><div class="s">광고비 나가는 grp3 게임</div><span class="go">→</span></a></div>`);
@@ -307,7 +307,7 @@ function locked(enc, err) {
     <a class="t board" href="ua.html${hash}" style="--bc:#ff6fb5"><div class="k">MARKETING · UA</div><div class="name">UA · 마케팅 보드</div><span class="go">→</span></a>
     <a class="t board" href="kpi.html${hash}" style="--bc:#2fc79a"><div class="k">KPI · 획득~수익화</div><div class="name">KPI 보드</div><span class="go">→</span></a>
     <a class="t board" href="payback.html${hash}" style="--bc:#f0a040"><div class="k">ROAS FORECAST · 120일 회수 · 작업 중</div><div class="name">ROAS 예측</div><span class="go">→</span></a>
-    <a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7</div><div class="name">마케팅 보고서</div><span class="go">→</span></a>
+    <a class="t board" href="launch.html${hash}" style="--bc:#ffb547"><div class="k">MARKETING REPORT · D1·D3·D7·D14</div><div class="name">마케팅 보고서</div><span class="go">→</span></a>
     <a class="t board" href="experiment.html${hash}" style="--bc:#4c8dff"><div class="k">A/B TEST · 실험별 그룹 비교</div><div class="name">A/B 테스트</div><span class="go">→</span></a>
     <a class="t board" href="ua.html?grp=3${hash}" style="--bc:#9b5de5"><div class="k">GRP3 · UA (별도 보기)</div><div class="name">GRP3 UA</div><span class="go">→</span></a></div></div>`;
   $('bento').hidden = false; $('brief').hidden = true;
