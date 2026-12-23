@@ -15,6 +15,9 @@ window.GX = (function(){
   //   카드 빨강은 rd 와 8.8 · 카드 크림·금색은 cw·g3_pa·tj 와 10~18 이라 피함.
   // cs 아이콘 = Comic origin/1.0.0 da_default_1024(44da5a42 12-15 '앱아이콘 이미지 리소스 교체'), 색 = 머그·셔츠 빨강(기존 18색·grp3 4색과 최소 29.6 rd · cl 32.7).
   //   배경 보라는 bh·g3_jm·bo 와 16~29, 노랑은 tj 와 21~25, 하늘색은 pj 와 5~16 이라 피함.
+  // tr·ft·wfk 아이콘(2026-12-23) = 각 저장소 da_default_1024 — tr Tinyroom origin/develop(9764ad9b1d 12-16 '곰돌이') · ft CozyRepair origin/release/1.0.1(fdf9306ca 12-21 '태엽자동차')
+  //   · wfk WhichFloorKitty origin/live/1.0.0(c2f22111 12-22 '셋이서 크리스마스'). 색 = 아이콘의 선인장 연두(최소 38.8 rb) · 배경 청록을 밝힌 값(29.5 pj) · 흰 고양이 눈 자주(32.0 rr).
+  //   tr 가방 보라는 co·g3_jm 와 22~28, wfk 배경 파랑은 sj 와 22~24 라 피함.
   const GAMES = {
     co: {name:'Cube Coaster',       icon:'icons/co.webp', art:'icons/co-art.webp', color:'#a58bff'},
     mc: {name:'Merge Cube Blast',   icon:'icons/mc.webp', art:'icons/mc-art.webp', color:'#36d6c8'},
@@ -35,6 +38,9 @@ window.GX = (function(){
     rd: {name:'Ribbon Donuts',      icon:'icons/rd.webp', art:'icons/rd-art.webp', color:'#b0001a'},
     ss: {name:'Sunlit Solitaire',   icon:'icons/ss.webp', art:'icons/ss-art.webp', color:'#167a2e'},
     cs: {name:'Comic Shuffle',      icon:'icons/cs.webp', art:'icons/cs-art.webp', color:'#f82018'},
+    tr: {name:'Clean Rangers',      icon:'icons/tr.webp', art:'icons/tr-art.webp', color:'#98bf00'},
+    ft: {name:'Fix Any Toy',        icon:'icons/ft.webp', art:'icons/ft-art.webp', color:'#0a7a9c'},
+    wfk: {name:'Which Floor, Kitty?', icon:'icons/wfk.webp', art:'icons/wfk-art.webp', color:'#9c4a78'},
     // GRP3 UA 보기(ua.html?grp=3, 2026-12-01) — 이 PC 에 프로젝트가 없어 아이콘·키아트 없이 이름·색만(히어로·전환 버튼은 글자로 나온다)
     g3_kf:  {name:'Kitty Fever',     color:'#f4a261'},
     g3_wps: {name:'Word Pop Sort',   color:'#2a9d8f'},
