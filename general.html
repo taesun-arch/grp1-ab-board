@@ -38,7 +38,7 @@ h2{font-size:16px}
 /* 섹션 = 테두리 있는 판(번호 배지 + 제목 밑줄), 소제목 = 점선 구분선 + 색 막대 — 전체 보기에서 항목 경계가 보이게(2026-10-27) */
 main section{margin:0 0 22px;padding:18px 20px 22px;border:1px solid var(--line-soft);border-radius:18px;
   background:color-mix(in srgb,var(--card) 40%,var(--bg));scroll-margin-top:150px}
-main section[hidden]{display:none}
+main section[hidden]{display:none} h3.subh[hidden],#adflow[hidden]{display:none}
 h2{font-size:15px;margin:0 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;row-gap:6px} h2 .muted{font-weight:400;font-size:12px}
 main section > h2{font-size:19px;font-weight:600;margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 main section > h2::before{align-self:center;font:600 11.5px/1 var(--mono);padding:5px 8px;border-radius:999px;
@@ -107,6 +107,7 @@ table.ret td.im{color:var(--ink-3)} table.ret tr.total td{font-weight:600;border
 /* 레벨별 실패율 표 — 머리글이 정렬 버튼 · 시도 적은 행은 흐리게 · 넓은 구간은 쪽 이동 */
 .lvf th button{border:0;background:transparent;padding:0;font:inherit;color:inherit} .lvf th[aria-sort] button{color:var(--ink);font-weight:600} .lvf tr.lown td{opacity:.5} .lvf td.lowc{opacity:.5}
 .lvf tbody tr[data-lvt]{cursor:pointer} .lvf tbody tr[data-lvt]:hover td{background:var(--chip)} .lvf tbody tr.sel td{background:var(--chip);box-shadow:inset 0 -1px 0 var(--accent)}   /* 행 = 레벨 추이 선택 */
+.lvfx .bar{width:32px!important} .lvfx th,.lvfx th button{white-space:normal;word-break:keep-all;text-align:right} .lvfx th:first-child,.lvfx th:first-child button{white-space:nowrap;text-align:left}   /* 게임 전용 칸까지 여덟 칸 — 반 폭 카드에 들어가게 */
 .lvfbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px} .lvfbar .seg button:disabled{opacity:.4;cursor:default}
 .tools{display:inline-flex;gap:8px;align-items:center;margin-left:auto} .tools select{background:var(--chip);border:1px solid var(--line);border-radius:5px;padding:2px 6px;font-size:12px;color:var(--ink)}
 /* 헤더의 도구 버튼은 float 이라, 헤더가 플로트를 품지 않으면 뒤따르는 표(.tscroll = BFC)가 그 폭을 피해 줄어든다
@@ -233,6 +234,8 @@ svg[data-ch]{cursor:crosshair}
   <section id="sec-ads"><h2>광고 <span class="muted" id="ads-sub">광고 수익 리포트 · Placement</span><span class="seg" id="adfseg"></span></h2><div class="grid wide" id="ads"></div>
     <h3 class="subh">광고 코호트 <span class="muted" id="adcoh-sub">◉ 임프레션/유저-일 · 배치 구성 · 실패 광고 비율</span><span id="adswin" class="tools"></span></h3>
     <div class="pair"><div class="tiles" id="adtiles"></div><div class="grid wide" id="adcoh"></div></div>
+    <h3 class="subh" id="adflowh">광고 뒤 행동 <span class="muted">앱이 직접 보내는 기록(ad_show · ad_close · noads_popup) — 매출 리포트를 기다리지 않고 당일 나온다</span></h3>
+    <div class="grid wide two" id="adflow"></div>
   </section>
   <section id="sec-slices"><h2>슬라이스 <span class="muted">핵심 지표를 차원별로</span><span class="seg" id="sliceseg"></span></h2><div class="grid wide" id="slices"></div></section>
 </main>
@@ -296,20 +299,33 @@ const lvLabel = ()=>lvr.key==='all'?'전 레벨':(lvr.max==null?`LV ${lvr.min}+`
 //    화면에서 뺀 것(팀장님 지시) — '실패 후 다음날 미복귀' 11-06 저녁, 벽 TOP 10·당일 통과율 11-07. 산출(wall_churn·wall_daily·stuck3_sampled·fail_reasons·nextday_daily 넘어감 칸)은 남아 있다.
 const LVF_PAGE = 100, LVF_LOW_N = 20;
 const LVF_COLS = [['level','레벨',1],['rate','실패율',-1],['plays','판',-1],['fplays','실패한 판',-1],['cont','이어하기 후 클리어',-1]];   // [키, 머리글, 첫 클릭 방향]
+// 게임 전용 세 칸(2026-12-26) — 레벨 결과에 남은 양·부스터 키를 붙이는 게임(meta.result_labels)만. 남은 양은 적은 레벨이 먼저 보고 싶은 쪽이라 첫 클릭이 오름차순
+const lvfCols = (lab)=> lab ? [...LVF_COLS, ['left',lab.left,1], ['one',lab.one,-1], ['boost','부스터 쓴 판',-1]] : LVF_COLS;
 const LVN_COLS = [['level','레벨',1],['nd','다음날 이탈률',-1],['np','플레이(유저-일)',-1]];
 const lvTab = (pfx, id, cols, low, dim, cell)=>({pfx, id, cols, low, dim, cell, mark:()=>'', sort:'level', dir:1, page:0, scope:null, rows:[]});
 const lvCellLevel = (r)=>`<td>LV ${lvKeyLabel(r.level)}</td>`;
 const lvPct = (v, low, title)=> v==null ? '<td class="num">–</td>' : `<td class="num${low?' lowc':''}"><span title="${title}">${fmt.p(v)}</span> ${hbar(v,1)}</td>`;
 // 비율 정렬에서 분모가 적은 행은 뒤로 — 실패율 = 판, 이어하기 = 실패한 판 · 다음날 이탈률 = 다음날을 볼 수 있는 날의 플레이
 const lvf = lvTab('lvf', 'lvfail', LVF_COLS,
-  {rate:(r)=>r.plays<LVF_LOW_N, cont:(r)=>r.fplays<LVF_LOW_N},
+  {rate:(r)=>r.plays<LVF_LOW_N, cont:(r)=>r.fplays<LVF_LOW_N, left:(r)=>r.x[0]<LVF_LOW_N, one:(r)=>r.x[3]<LVF_LOW_N, boost:(r)=>r.x[5]<LVF_LOW_N},
   (r)=>r.plays>0 && r.plays<LVF_LOW_N,
   (k, r)=>{
     if(k==='level') return lvCellLevel(r);
     if(k==='rate') return `<td class="num">${r.nofail?'<span class="muted" title="이 레벨은 실패를 보내지 않아 실패율을 알 수 없다">미전송</span>':(r.rate==null?'–':`${fmt.p(r.rate)} ${hbar(r.rate,1)}`)}</td>`;
     if(k==='plays' || k==='fplays') return `<td class="num">${r[k]==null?'–':fmt.n(r[k])}</td>`;
+    if(k==='left' || k==='one' || k==='boost') return lvfExtra(k, r);
     return `<td class="num">${r.cont==null ? '–' : `<span title="이어하기 후 클리어 ${fmt.n(r.cw)} / 실패한 판 ${fmt.n(r.fplays)}">${fmt.p(r.cont)}</span>`}</td>`;
   });
+// r.x = 레벨 결과 여덟 값(lvResults): 이어하기 없이 깬 판 · 그 판들의 남은 양 합 · 남은 양 1 이하 · 실패한 판 · 첫 실패 때 하나만 남긴 판 · 부스터 값을 아는 판 · 부스터 쓴 판 · 무료 체험 판
+function lvfExtra(k, r){
+  const x = r.x, lab = lvf.labels, low = lvf.low[k](r) ? ' lowc' : '';
+  if(r[k]==null) return '<td class="num">–</td>';
+  const td = (title, v, tail='')=>`<td class="num${low}"><span title="${esc(title)}">${v}</span>${tail}</td>`;
+  if(k==='left') return td(`이어하기 없이 깬 판 ${fmt.n(x[0])} · ${lab.tight} ${fmt.n(x[2])} (${fmt.p(x[2]/x[0])})`, fmt.f(r.left));
+  if(k==='one') return td(`${lab.one} ${fmt.n(x[4])} / 실패한 판 ${fmt.n(x[3])}`, fmt.p(r.one));
+  return td(`부스터 쓴 판 ${fmt.n(x[6])} / 판 ${fmt.n(x[5])}`, fmt.p(r.boost),
+            x[7]*2>x[5] ? ` <span class="muted" title="부스터를 처음 여는 레벨 — 무료 체험 ${fmt.n(x[7])}판은 쓴 것으로 세지 않는다">체험</span>` : '');
+}
 const lvn = lvTab('lvn', 'lvnext', LVN_COLS,
   {nd:(r)=>r.um<LVF_LOW_N},
   (r)=>r.np<LVF_LOW_N,
@@ -351,7 +367,7 @@ function tabBody(T){
   // 행을 누르면 아래 '레벨 추이' 카드가 그 레벨로 바뀐다(고른 행 = sel — 두 표에 같이 표시)
   const tr = shown.map(r=>`<tr class="${[T.dim(r)?'lown':'', r.level===lvt.level?'sel':''].join(' ').trim()}" data-lvt="${r.level}">${cols.map(([k])=>T.cell(k, r)).join('')}</tr>`).join('');
   const pager = pages>1 ? `<div class="lvfbar"><span class="muted small">${fmt.n(from+1)}–${fmt.n(from+shown.length)} / ${fmt.n(sorted.length)}개 레벨</span><span class="seg"><button type="button" data-${pfx}-page="-1" ${T.page?'':'disabled'}>이전</button><button type="button" data-${pfx}-page="1" ${T.page<pages-1?'':'disabled'}>다음</button></span></div>` : '';
-  return `${pager}<div class="tscroll"><table class="ret lvf"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+  return `${pager}<div class="tscroll"><table class="ret lvf${cols.length>5?' lvfx':''}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 document.addEventListener('click', (e)=>{
   const b = e.target.closest('button[data-lvf-sort],button[data-lvf-page],button[data-lvn-sort],button[data-lvn-page],button[data-lvc-sort],button[data-lvc-page]'); if(!b || b.disabled) return;
@@ -527,6 +543,13 @@ function cohLvPlays(J, sel){
     for(const k in byK){ if(+k > cut) continue; const row = byK[k];
       for(const l in row){ const x = row[l], o = out[l] || (out[l] = [0,0,0]);
         o[0] += osPick([x[0]||0, x[1]||0]); o[1] += osPick([x[2]||0, x[3]||0]); o[2] += osPick([x[4]||0, x[5]||0]); } } }
+  return out;
+}
+// 레벨 결과 여덟 값(산출 = 여덟 × [iOS, AOS] 평탄, 뒤쪽 0 잘림) — 실패율과 같은 범위를 더한다: sel 이 있으면 설치 코호트 범위, 없으면 고른 날짜
+function lvResults(J, sel){
+  const out = {}, add = (row)=>{ for(const l in row){ const x = row[l], o = out[l] || (out[l] = [0,0,0,0,0,0,0,0]); for(let i=0;i<8;i++) o[i] += osPick([x[2*i]||0, x[2*i+1]||0]); } };
+  if(sel){ const CP = J.progression.cohort_results||{}; for(const [d, cut] of sel){ const byK = CP[d]; for(const k in byK) if(+k<=cut) add(byK[k]); } }
+  else daysIn(J).forEach(d=>add(J.results_daily[d]));
   return out;
 }
 // keys(레벨키 숫자) 각각의 R(N) = 범위 안 최고 클리어 ≥ N 인 코호트 유저. 설치일마다 컷오프 이하 칸의 (+ − −) 로 '최고 클리어 키 분포' 를 만들고 큰 키부터 누적.
@@ -993,6 +1016,8 @@ function osView(J){
     ads_daily: M(J.ads_daily||{}, (d)=>M(d, (ir)=>[P(ir[0]), P(ir[1])])),
     slices: M(J.slices||{}, (dim)=>M(dim, (v)=>({users:P(v.users), d1:[P(v.d1[0]), P(v.d1[1])], d7:[P(v.d7[0]), P(v.d7[1])],
       wins:P(v.wins), wins_ach:P(v.wins_ach!==undefined?v.wins_ach:v.wins), fails:P(v.fails), revenue_usd:P(v.revenue_usd), payers:P(v.payers)}))),
+    results_daily: J.results_daily || null,          // 레벨 결과(2026-12-26) · 광고 뒤 행동 — 원 배열 그대로, 키를 보내는 게임만
+    ad_flow: J.ad_flow || null,
     playtime: J.playtime ? ptView(J.playtime) : null,     // 플레이 시간(2026-12-12) — 키를 보내는 게임만
   };
 }
@@ -1024,7 +1049,7 @@ function render(){
   if(J.meta.instrumented_only){ ban.hidden=false; ban.textContent=`모집단 = 계측 유저(af_login 1회 이상)만. 구버전 유저 ${fmt.n(J.meta.excluded_not_instrumented_users)}명은 전 지표에서 제외. 롤아웃이 끝나면 전원과 같아진다.`; }
   else if(cov!=null && cov<0.8 && has('af_login')){ ban.hidden=false; ban.textContent=`계측 롤아웃 중 — 마지막 날 af_login 커버리지 ${fmt.p(cov)} (${fmt.n(last.dau)}/${fmt.n(last.active_any)}). 접속·리텐션·클리어율은 신버전 유저만 반영한다.`; }
   else ban.hidden=true;
-  renderAccess(J, has); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderPlaytime(J); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderSlices(J);
+  renderAccess(J, has); renderProgress(J, has); renderFunnel(J); renderPlay(J); renderPlaytime(J); renderMoney(J); renderArpu(J); renderPayCohort(J); renderAds(J); renderAdsCohort(J); renderAdFlow(J); renderSlices(J);
   document.querySelector('#sec-slices h2 .muted').innerHTML = '핵심 지표를 차원별로' + ALL();
   modalFill();       // 모달 안 버튼(Dn 커브/설치일별 등)이 부른 render — 모달도 새 값으로
 }
@@ -1321,10 +1346,14 @@ function renderProgress(J, has){
   };
   // 레벨 추이 카드 재료 — 표 행을 누르면 render 전체가 아니라 이 카드만 다시 그린다. 고른 레벨이 두 표 어디에도 없으면(구간·기간 변경) 첫 표의 첫 행으로.
   lvf.rows = []; lvn.rows = [];
+  lvf.labels = J.results_daily ? J.meta.result_labels : null; lvf.cols = lvfCols(lvf.labels);
+  if(!lvf.cols.some(c=>c[0]===lvf.sort)){ lvf.sort = 'level'; lvf.dir = 1; }             // 새 칸으로 정렬한 채 그 칸이 없는 게임으로 바꾼 경우
   if(has('level_fail') && pp){
+    const RS = lvf.labels ? lvResults(J, cohBasis ? CL.sel : null) : null;
+    const ex = (l)=>{ if(!RS) return null; const x = RS[l] || [0,0,0,0,0,0,0,0]; return {x, left:ratio(x[1],x[0]), one:ratio(x[4],x[3]), boost:ratio(x[6],x[5])}; };
     tabSetRows(lvf, lv.filter(l=>inLv(l) && pp(l)>0).map(l=>Object.assign({level:l}, noFail.has(l)
       ? {rate:null, nofail:true, plays:null, fplays:null, cont:null}                       // 실패한 판이 안 보이니 판 수도 모른다
-      : {rate:ratio(pf(l),pp(l)), plays:pp(l), fplays:pf(l), cont:ratio(pc(l),pf(l)), cw:pc(l)})));
+      : {rate:ratio(pf(l),pp(l)), plays:pp(l), fplays:pf(l), cont:ratio(pc(l),pf(l)), cw:pc(l)}, ex(l))));
   }
   if(hasNd) tabSetRows(lvn, ndLv.filter(l=>inLv(l)).map(l=>Object.assign({level:l}, nv(l))));
   // 레벨 이탈률(2026-11-07, ◉ 설치 코호트) — R(N) 은 도달 퍼널과 같은 cR. 클리어 신호(wins, 두 OS 합 — OS 칩과 무관한 게임 성질) 없는 레벨은
@@ -1377,7 +1406,8 @@ function renderProgress(J, has){
     if(!pp){
       out.push(card('레벨별 실패율 전체 표', empty(PLAYS_MISSING), 'lvhalf', FAIL_GRP));
     } else {
-      const lvfNotes = (lvf.rows.some(r=>r.nofail)?' · 미전송 = 실패를 보내지 않는 레벨':'') + loopNote(lvf.rows.map(r=>r.level));
+      const lab = lvf.labels, labNote = lab ? ` · ${lab.left} = 이어하기 없이 깬 판의 평균 · ${lab.one} = 첫 실패 순간 기준, 실패한 판 중 비율 · 부스터 쓴 판 = 한 번이라도 쓴 판(무료 체험 제외) · 이 세 칸은 해당 기록을 보내는 버전의 판만` : '';
+      const lvfNotes = labNote + (lvf.rows.some(r=>r.nofail)?' · 미전송 = 실패를 보내지 않는 레벨':'') + loopNote(lvf.rows.map(r=>r.level));
       out.push(card(`${cohBasis?COH:''}레벨별 실패율 전체 표 <span class="muted">${cohBasis?`설치 코호트 ${sc} · `:''}${lvLabel()} · 판 기준 = 실패한 판 ÷ 판(시작·재시작마다 새 판, 이어하기는 같은 판) · 이어하기 후 클리어 = 실패한 판 중 같은 판에서 클리어 · ${fmt.n(lvf.rows.length)}개 레벨 · 판 ${LVF_LOW_N} 미만 행은 흐리게(비율 정렬 땐 뒤로) · 행을 누르면 아래 레벨 추이${lvfNotes}</span>`,
         `<div id="lvfail" class="mfill">${cohMsg ? empty(cohMsg) : tabBody(lvf)}</div>`, 'lvhalf', FAIL_GRP));
     }
@@ -1640,6 +1670,37 @@ function renderAds(J){
   const day = (x)=>{ if(sel==='all') return [J.daily[x].ad_imps, J.daily[x].ad_rev_usd||0]; const t = (J.ad_fmt_daily[x]||{})[sel]||[]; return [osPick([t[0]||0,t[1]||0]), osPick([t[2]||0,t[3]||0])]; };
   out.push(card(`일별 노출 · 광고 수익${adFmtTail(sel)}`, lineChart([{name:'노출',color:'var(--c1)',points:days.map(x=>[x,day(x)[0]])},{name:'수익 $×100',color:'var(--c2)',points:days.map(x=>[x,day(x)[1]*100])}],{labels:days.map(x=>x.slice(5))})));
   $('ads').innerHTML = out.join('');
+}
+
+// ── 광고 뒤 행동(2026-12-26) — 앱이 보내는 광고 이벤트로 '광고를 본 뒤 이어서 했나, 어디서 멈췄나' 를 본다(general/adflow.py, 정의 = 화면 아래 정의 목록).
+//    이 이벤트를 보내는 게임만 소제목째 보인다. 종류 칩과 무관하게 늘 전면·리워드 둘 다 센다(배너는 이벤트가 없다).
+const AF_ROWS = [['이어서 플레이',0,null],['광고 도중 멈춤',1,5],['광고 제거 팝업에서 멈춤',2,6],['닫은 뒤 멈춤',3,7]];      // [이름, 칸, 그중 돌아온 사람 칸]
+function renderAdFlow(J){
+  const F = J.ad_flow; $('adflowh').hidden = $('adflow').hidden = !F;
+  if(!F){ $('adflow').innerHTML = ''; return; }
+  const days = daysIn(J), out = [], NONE = '선택 기간에 광고 기록 없음';
+  const sum = (o, x, n)=>{ for(let i=0;i<n;i++) o[i] += osPick([x[2*i]||0, x[2*i+1]||0]); return o; }, zero = (n)=>Array(n).fill(0);
+  const judged = (t)=>t[0]+t[1]+t[2]+t[3];              // 판단 전(t[4])은 비율의 분모에서 뺀다
+  const first = (d)=>sum(zero(8), F.first[d]||[], 8);
+  const T = zero(8), ST = {}; days.forEach(d=>{ first(d).forEach((v,i)=>{ T[i] += v; }); Object.entries(F.first_stage[d]||{}).forEach(([s,x])=>{ ST[s] = (ST[s]||0) + osPick(x); }); });
+  const all = judged(T)+T[4], top = Object.entries(ST).sort((a,b)=>b[1]-a[1])[0];
+  const rows = AF_ROWS.map(([nm,i,b])=>[nm, fmt.n(T[i]), fmt.p(ratio(T[i], judged(T))), b==null || !T[i] ? '–' : `${fmt.n(T[b])}명 (${fmt.p(T[b]/T[i])})`]);
+  if(T[4]) rows.push(['판단 전', fmt.n(T[4]), '–', '–']);
+  out.push(card(`첫 광고 뒤 행동 ${all ? `<span class="muted keep">신규 ${fmt.n(all)}명${top && top[0]!=='?' ? ` · LV ${esc(top[0])} 시작 전 ${fmt.n(top[1])}명` : ''}</span> ` : ''}<span class="muted">이 기록을 보내는 버전으로 시작한 신규 설치자가 처음 본 전면·리워드 광고 · 광고 뒤 ${F.gap_min}분 안에 다음 판이나 다음 광고가 있으면 이어서 플레이, 아무 기록도 없으면 광고 도중 멈춤 · 나중에 돌아옴 = 멈춘 사람 중 그 뒤 다시 온 사람(최근 날짜는 더 늘 수 있다) · 판단 전 = 아직 ${F.gap_min}분이 안 지남(비율에서 뺀다)</span>`,
+    all ? table(['첫 광고를 본 뒤','유저','비율','나중에 돌아옴'], rows) : empty(NONE)));
+  const from = Object.keys(F.first).sort()[0], ds = days.filter(d=>from && d>=from).map(d=>[d, first(d)]);
+  const rate = (t, v)=> judged(t)<LVF_LOW_N ? null : v/judged(t), stop = (t)=>t[1]+t[2]+t[3], vals = ds.map(([,t])=>rate(t, stop(t)));
+  out.push(card(`날짜별 첫 광고에서 멈춘 비율 <span class="muted">첫 광고를 본 날 기준 · 멈춤 전체 = 광고 도중 + 팝업 + 닫은 뒤 · 판단된 사람이 ${LVF_LOW_N}명 미만인 날은 빈칸</span>`,
+    vals.some(v=>v!=null) ? lineChart([{name:'멈춤 전체', color:'var(--c5)', points:ds.map(([d],i)=>[d, vals[i]])}, {name:'광고 도중', color:'var(--c4)', points:ds.map(([d,t])=>[d, rate(t, t[1])])}],
+        {labels:ds.map(([d])=>d.slice(5)), ymax:Math.min(1, Math.max(0.05, ...vals.filter(v=>v!=null))*1.15), yfmt:(v)=>fmt.p(v), tips:ds.map(([,t])=>`멈춤 ${fmt.n(stop(t))} / 첫 광고 ${fmt.n(judged(t))}`)})
+      : empty(ds.some(([,t])=>judged(t)) ? `첫 광고를 본 사람이 ${LVF_LOW_N}명 이상인 날이 없음` : NONE)));
+  const P = {}; days.forEach(d=>Object.entries(F.place[d]||{}).forEach(([f,m])=>Object.entries(m).forEach(([pl,x])=>{ const k = f+'|'+pl; sum((P[k] || (P[k] = {f, pl, t:zero(5)})).t, x, 5); })));
+  const pr = Object.values(P).map(r=>({...r, n:judged(r.t)+r.t[4]})).filter(r=>r.n).sort((a,b)=>b.n-a.n);
+  out.push(card(`배치별 광고 뒤 행동 <span class="muted">그 기간에 뜬 광고 전부(예전 설치 유저 포함, 한 사람이 여러 번) · 닫은 뒤 멈춤 = 광고 제거 팝업에서 멈춘 것 포함 · 멈춤에는 그날 플레이를 자연스럽게 끝낸 것도 들어 있다 — 배치끼리 비교한다 · 노출은 앱 기록이라 광고 리포트와 조금 다를 수 있다</span>`,
+    pr.length ? table(['배치','종류','노출','이어서 플레이','광고 도중 멈춤','닫은 뒤 멈춤','판단 전'], pr.map(({f,pl,t,n})=>{ const j = judged(t), pc = (v)=>fmt.p(ratio(v, j));
+        return [esc(pl), adFmtLabel(f), `${fmt.n(n)} ${hbar(n, pr[0].n)}`, pc(t[0]), pc(t[1]), pc(t[2]+t[3]), fmt.n(t[4])]; }))
+      : empty(NONE)));
+  $('adflow').innerHTML = out.join('');
 }
 
 // ── 광고 코호트 — 종류별 표(신규 설치 유저)·임프레션·광고매출/유저-일(창) · IAA ARPDAU(Dn) · eCPM · 실패 광고/클리어 100판 · 배치별. 성숙 기준 = 광고 리포트 마지막 날 ──
