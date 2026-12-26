@@ -120,6 +120,7 @@ GX.prehero(document.getElementById('hero'));
   if (GX.wantsPlain()) document.write('<script src="'+f+'"><\/script>'); })();
 </script>
 <script src="launch-data.enc.js"></script>
+<script src="game-keys.js"></script>
 <script>
 (function(){
 'use strict';
@@ -227,9 +228,11 @@ function renderS0(R) {
   $("b0").innerHTML = `<div class="tiles">` + tile("판정", v ? `<span class="${VCLS[v] || ""}">${esc(v)}</span>` : "–", `기준표 ${esc(S.base_verdict)}${vb.lift ? " · D7 잔존 15% 이상이라 한 칸 올림" : ""}`)
     + tile("120일 예상 ROAS", use ? pr(use[1].roas["120"]) : "–", use ? `${use[2]}일 실적 ${pr(use[1].roas[use[2]])} 에서 · 설치 ${d5(use[1])} · ${fmt.n(use[1].n)}명` : "")
     + tile("마케팅 상태", M ? (M.status === "dropped" ? "끝남" : "진행 중") : "–", M && M.last_on ? `하루 광고비 $100 넘은 마지막 날 ${esc(M.last_on)}` : "") + `</div>`
+    + ((window.GAME_KEYS || []).includes(KEY) ? `<div class="cutsrc"><a href="game.html?game=${encodeURIComponent(KEY)}" data-keep-hash style="color:var(--accent);font-weight:600">게임 화면 →</a> 판정 뒤로 예상대로 가는지 · 게임 지표 · 매출 비중을 한 장에서</div>` : "")
     + (ref.length ? `<div class="cutsrc"><strong>참고</strong>(판정에 안 씀) ${ref.map(e => `${e[3](e[1])} ${pr(e[1].roas["120"])} (${fmt.n(e[1].n)}명)`).join(" · ")}</div>` : "")
     + `<div class="cutsrc"><strong>기준선 출처</strong> 80% = 마케팅팀 1차 테스트 통과선을 따른 값(데이터로 나온 선이 아님) · 100% = 120일 안 회수 목표 · 60% = 과거 회사 앱으로 확인(예상 60% 미만 36개의 실제 최고 56%)</div>`
     + (op ? `<div class="note">${op}</div>` : empty(written ? "이 해석에는 마케팅 의견 절이 없습니다" : "의견 작성 대기 — 다음 갱신 회차(09:30·20:00)에 Claude 가 쓴다"));
+  GX.withHash($("b0"));
 }
 
 function sumCells(s, n) {

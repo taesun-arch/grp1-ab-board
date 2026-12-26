@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>게임 화면 · GRP1 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<style>
+/* 게임 화면(2026-12-26) — D14 보고서가 나왔고 마케팅이 살아 있는 게임 한 장. 기존 보드 산출에서 뽑은 묶음(gamepage.build)을 그리기만 한다(지표를 다시 계산하지 않음).
+   설계 docs/superpowers/specs/2026-12-26-game-page-design.md
+   차트 색 --s1~3 은 색각 검사를 통과한 이 화면 전용 색 — 다른 보드(site.css --c1~)는 그대로 둔다 */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--gc,var(--accent));outline-offset:2px}
+:root{--seg-ink:#ffffff;--zone:color-mix(in srgb,var(--ink) 8%,transparent);--zone-on:color-mix(in srgb,var(--ink) 26%,transparent);--s1:#338ced;--s2:#e76624;--s3:#00a888;--s0:#8f9bb3}
+:root[data-theme="light"]{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s0:#6b7a90}
+.main{padding:0 var(--inset) 80px}
+.muted{color:var(--ink-3)}
+.note{margin:16px 0 0;padding:11px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink-2);font-size:13.5px}
+.note.warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--ink)}
+.note a{color:var(--accent)}
+.lock{max-width:420px;margin:48px auto;padding:26px;background:var(--card);border:1px solid var(--line-soft);border-radius:16px;text-align:center}
+.lock b{font:700 20px var(--game)} .lock form{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.lock input{background:var(--card-2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:var(--ink);min-width:0;font:inherit}
+.lock button{border:0;border-radius:999px;padding:8px 18px;background:var(--ink);color:var(--bg);font:600 14px var(--font);cursor:pointer}
+.err{color:var(--crit)}
+/* 구역 머리 — 번호 = 세 질문, 알약 = 이 구역 숫자의 모집단(구역 안에서는 바뀌지 않는다) */
+.sec{margin-top:44px}
+.sec>h2{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 16px;font:600 22px/1.2 var(--font)}
+.sec>h2 .no{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 16px/1 var(--mono)}
+.pop{font-size:12px;font-weight:500;color:var(--ink-2);padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);line-height:1.4}
+.row{display:grid;gap:14px;margin-top:14px}
+.r-verdict{grid-template-columns:minmax(320px,400px) minmax(0,1fr)}
+.r-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.r-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.r-21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.r-pt{grid-template-columns:minmax(320px,440px) minmax(0,1fr)}
+.r-3{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line-soft);border-radius:14px;padding:16px 18px;min-width:0;box-shadow:var(--shadow)}
+.card>h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin:0 0 10px;font-size:14.5px;font-weight:600}
+.card>h3 .gx-i{margin-left:0;align-self:center}
+.card>h3 small{font-weight:400;font-size:12px;color:var(--ink-3)}
+.foot{margin-top:10px;font-size:12px;color:var(--ink-3)}
+.foot b{color:var(--ink-2);font-weight:600}
+.empty{padding:26px 8px;text-align:center;color:var(--ink-3);font-size:13px}
+/* 판정 카드 */
+.vd .k{font-size:12px;color:var(--ink-3)}
+.badge{display:inline-flex;align-items:center;gap:8px;margin:6px 0 14px;padding:7px 14px;border-radius:10px;font:600 20px/1.1 var(--font);border:1.5px solid currentColor}
+.badge.ok{color:var(--good)} .badge.wait{color:var(--warn)} .badge.bad{color:var(--crit)} .badge.none{color:var(--ink-3)}
+:root[data-theme="light"] .badge.wait{color:#9a6700}
+.badge i{font-style:normal;font-size:13px}
+.big{font:600 44px/1 var(--font);letter-spacing:-.02em}
+.big small{font:500 14px/1 var(--font);color:var(--ink-3);letter-spacing:0;margin-left:6px}
+.vd .how{margin:8px 0 0;font-size:12.5px;color:var(--ink-2)}
+.vd .refs{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--card-2);font-size:12px;color:var(--ink-2)}
+.vd .refs div{margin-top:3px} .vd .refs b{color:var(--ink)}
+.vd details{margin-top:10px;font-size:12.5px;color:var(--ink-2)}
+.vd details summary{cursor:pointer;color:var(--accent);font-weight:500}
+.vd details .op{margin-top:8px;max-height:420px;overflow:auto;padding-right:6px;overflow-wrap:anywhere}
+.vd details .op p{margin:0 0 8px}
+/* 의견 안 표 — 아래 화면 표 규칙(한 줄 · 고정폭)을 되돌린다(launch.html 과 같게). 카드보다 넓으면 표만 옆으로 민다 */
+.vd .op .tscroll{overflow-x:auto;max-width:100%} .vd .op table{min-width:480px;margin:8px 0}
+.vd .op th,.vd .op td{white-space:normal;text-align:left;vertical-align:top;font-family:var(--font);font-size:12px;padding:5px 8px;max-width:none}
+/* 지표 타일 — 값 · 최근 7일 · 다른 출시 게임 띠 */
+.mt .k{font-size:12.5px;color:var(--ink-2);font-weight:500}
+.mt .v{margin:6px 0 2px;font:600 30px/1.05 var(--font);letter-spacing:-.01em}
+.mt .s{font-size:12px;color:var(--ink-3);min-height:18px}
+.mt .cap{margin-top:2px;font-size:11.5px;color:var(--ink-3)}
+.mt .cap b{color:var(--ink-2);font-weight:600}
+.tiles4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.t .k{font-size:12.5px;color:var(--ink-2);font-weight:500}
+.t .v{margin:6px 0 2px;font:600 26px/1.05 var(--font)}
+.t .s{font-size:12px;color:var(--ink-3)}
+[data-tip].k{cursor:help}
+/* 차트 */
+.ch{width:100%;position:relative}
+.ch svg{display:block;overflow:visible}
+.ch text{font:400 11px var(--mono);fill:var(--ink-3)}
+.ch .lab{font:500 11.5px var(--font);fill:var(--ink-2)}
+.ch .grid{stroke:var(--line-soft);stroke-width:1}
+.ch .axis{stroke:var(--line);stroke-width:1}
+.ch .hit rect{fill:transparent}
+.ch .hit .xh{stroke:var(--ink-3);stroke-width:1;opacity:0}
+.ch .hit:hover .xh{opacity:.7}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;background:currentColor}
+.legend i.bar{width:10px;height:10px;border-radius:2px}
+.legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px}
+.minis h4{margin:0 0 4px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+#tip{position:fixed;z-index:80;pointer-events:none;max-width:min(320px,calc(100vw - 16px));padding:8px 11px;border-radius:8px;background:var(--card-2);border:1px solid var(--line);
+  box-shadow:0 8px 28px rgba(0,0,0,.4);font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+#tip[hidden]{display:none} #tip b{color:var(--ink);font-weight:600}
+/* 표 */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:7px 10px;text-align:right;font-size:11.5px;font-weight:500;color:var(--ink-3);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-family:var(--font);color:var(--ink);max-width:320px;overflow:hidden;text-overflow:ellipsis}
+th.sep,td.sep{border-left:1px solid var(--line-soft)}
+td.dim,tr.dim td{color:var(--ink-3)}
+td small{color:var(--ink-3);font-size:11.5px;margin-left:4px}
+tr.rest td{color:var(--ink-3);font-family:var(--font)}
+.cbar{display:inline-block;height:6px;border-radius:3px;background:var(--s1);vertical-align:middle;margin-right:8px}
+details.fold{margin-top:14px;background:var(--card);border:1px solid var(--line-soft);border-radius:14px;padding:12px 18px;min-width:0}
+details.fold>summary{cursor:pointer;font-weight:600;font-size:14px}
+details.fold>summary small{font-weight:400;font-size:12px;color:var(--ink-3);margin-left:8px}
+details.fold[open]>summary{margin-bottom:10px}
+/* 매출 구성 막대 */
+.seg{display:flex;gap:2px;height:38px;border-radius:8px;overflow:hidden;margin:4px 0 12px}
+.seg div{display:flex;align-items:center;justify-content:center;min-width:3px;color:var(--seg-ink);font:600 12px/1 var(--font);white-space:nowrap;overflow:hidden}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:-1px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.links a{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);text-decoration:none;font-size:13px}
+.links a:hover{color:var(--ink);border-color:var(--ink-3)}
+@media (max-width:1180px){ .r-verdict,.r-2,.r-21,.r-pt,.r-3{grid-template-columns:minmax(0,1fr)} .r-5{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:720px){ .minis{grid-template-columns:minmax(0,1fr)} .card{padding:14px} .mt .v{font-size:25px} .t .v{font-size:22px} td:first-child{max-width:190px} .sec>h2{font-size:19px} }
+</style>
+</head>
+<body>
+<header class="gx-bar">
+  <a class="gx-brand" href="index.html" data-keep-hash title="메인으로"><b>GRP1</b><span>대시보드</span></a>
+  <nav class="gx-switch" aria-label="보드"><a href="general.html" data-keep-hash>일반 지표</a><a href="ua.html" data-keep-hash>UA · 마케팅</a><a href="kpi.html" data-keep-hash>KPI</a><a href="payback.html" data-keep-hash>ROAS 예측<span style="font-size:10.5px;opacity:.8">(작업 중)</span></a><a href="launch.html" data-keep-hash>마케팅 보고서</a><a href="experiment.html" data-keep-hash>A/B 테스트</a></nav>
+  <div class="gx-right"><span class="gx-gen" id="gen"></span><button class="gx-btn" id="theme" type="button">라이트</button></div>
+</header>
+<section class="gx-hero" id="hero">
+  <div class="gx-wash"></div><img class="gx-art" alt="" hidden><div class="gx-shade"></div>
+  <div class="gx-copy">
+    <div class="gx-when"><span class="gx-pill" id="pill">게임 화면</span><span id="stat"></span></div>
+    <h1 class="gx-name" id="hname">게임 화면</h1>
+    <div class="gx-doc" id="hdoc"></div>
+  </div>
+  <nav class="gx-games" id="games" role="tablist" aria-label="게임"></nav>
+</section>
+<main class="main">
+  <div id="lock" hidden></div>
+  <div id="notice"></div>
+  <div id="board" hidden>
+    <section class="sec" id="s1">
+      <h2><span class="no">1</span>우리 게임의 미래가 있는가 <span class="pop">광고로 들어온 유저 · ROAS = 오가닉 포함 매출 ÷ 광고비 · 관측이 끝난 설치일만 합산</span></h2>
+      <div class="row r-verdict"><div class="card vd" id="verdict"></div><div class="card" id="fc"></div></div>
+      <div class="row r-5" id="mtiles"></div>
+      <div class="row r-2"><div class="card" id="curve"></div><div class="card" id="weeks"></div></div>
+      <div class="row"><div class="card" id="trend"></div></div>
+      <div class="row"><div class="card" id="adsets"></div></div>
+      <details class="fold" id="geo"></details>
+    </section>
+    <section class="sec" id="s2">
+      <h2><span class="no">2</span>게임 지표 <span class="pop" id="pop2"></span></h2>
+      <div class="row r-pt" id="pt"><div class="tiles4" id="pttiles"></div><div class="card" id="ptday"></div></div>
+      <div class="row r-21"><div class="card" id="funnel"></div><div class="card" id="leak"></div></div>
+    </section>
+    <section class="sec" id="s3">
+      <h2><span class="no">3</span>매출 비중 <span class="pop" id="pop3"></span></h2>
+      <div class="row r-3"><div class="card" id="mix"></div><div class="card" id="money"></div></div>
+    </section>
+    <section class="sec">
+      <h2 style="font-size:16px;color:var(--ink-2)">상세 — 이 게임의 보드</h2>
+      <div class="links" id="more"></div>
+    </section>
+  </div>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+GX.prehero(document.getElementById('hero'));
+// 평문은 로컬(file:·localhost)이나 ?data= 명시일 때만 — 공개 사이트엔 암호문만 있다(다른 보드와 같은 규칙). ?data=test → game-data.test.js
+(function(){ var k = new URLSearchParams(location.search).get('data'); var f = k && /^[a-z0-9_-]{1,20}$/.test(k) && k!=='real' ? 'game-data.'+k+'.js' : 'game-data.js';
+  if (GX.wantsPlain()) document.write('<script src="'+f+'"><\/script>'); })();
+</script>
+<script src="game-data.enc.js"></script>
+<script src="boards.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id), esc = s => GX.esc(s == null ? "" : s);
+GX.wireTheme($("theme")); GX.withHash(); GX.tips();
+const Q = new URLSearchParams(location.search);
+const F = {
+  p: (v, d = 1) => v == null || !isFinite(v) ? "–" : (v * 100).toFixed(d) + "%",
+  usd: (v, d = 2) => v == null || !isFinite(v) ? "–" : "$" + v.toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d}),
+  n: v => v == null ? "–" : Math.round(v).toLocaleString("en-US"),
+  f: (v, d = 1) => v == null || !isFinite(v) ? "–" : v.toFixed(d),
+  md: d => d ? String(d).slice(5, 10) : "–",
+};
+const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+const NOT_SENT = "이 게임은 보내지 않는 값";
+let D = null, G = null, cur = null;
+// 차트 목록 {el, draw(폭)} — 카드 폭에 맞춰 실픽셀로 그린다(글자가 늘어나지 않게)
+const CHARTS = [];
+
+// ── 숫자 근거 툴팁: data-tip 을 가진 요소 위에서 ──
+const tipEl = $("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest ? e.target.closest("[data-tip]") : null;
+  if (!t) { tipEl.hidden = true; return; }
+  tipEl.innerHTML = t.getAttribute("data-tip"); tipEl.hidden = false;
+  const VW = document.documentElement.clientWidth, VH = innerHeight, r = tipEl.getBoundingClientRect();
+  const x = Math.min(e.clientX + 14, VW - r.width - 8), y = e.clientY + 16 + r.height > VH ? e.clientY - r.height - 10 : e.clientY + 16;
+  tipEl.style.left = Math.max(8, x) + "px"; tipEl.style.top = Math.max(8, y) + "px";
+});
+
+// ── 차트 공용 ──
+function ticks(max, n = 4) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= raw);
+  const out = []; for (let v = 0; v <= max + s * 1e-6; v += s) out.push(+v.toFixed(10)); if (out[out.length - 1] < max) out.push(out[out.length - 1] + s); return out;
+}
+// 선·막대 차트 한 벌. xs = 숫자(xnum 이면 실제 간격, 아니면 칸 가운데). series[{color,vals,dash,w,op,dots,area,end}] · bars{vals,color,hi:Set,lab} · band{lo,hi,color} · refs[{y,label}]
+function plot(o) {
+  const W = o.W, H = o.H, L = o.L ?? 44, R = o.R ?? 16, T = o.T ?? 10, B = o.B ?? 24, iw = W - L - R, ih = H - T - B, n = o.xs.length;
+  const x0 = o.xs[0], x1 = o.xs[n - 1];
+  const sx = o.xnum ? (i => L + (x1 === x0 ? iw / 2 : (o.xs[i] - x0) / (x1 - x0) * iw)) : (i => L + (i + .5) / n * iw);
+  const all = []; (o.series || []).forEach(s => s.vals.forEach(v => v != null && all.push(v))); if (o.bars) o.bars.vals.forEach(v => v != null && all.push(v));
+  if (o.band) o.band.hi.forEach(v => v != null && all.push(v)); (o.refs || []).forEach(r => all.push(r.y));
+  const tk = o.tk || ticks(o.ymax ?? Math.max(...all, 0) * 1.04, o.nt ?? 4), ymax = tk[tk.length - 1] || 1, sy = v => T + ih - v / ymax * ih;
+  const yfmt = o.yfmt || (v => v);
+  let h = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "")}">`;
+  tk.forEach(v => { h += `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 6}" y="${sy(v) + 3.5}" text-anchor="end">${yfmt(v)}</text>`; });
+  h += `<line class="axis" x1="${L}" x2="${W - R}" y1="${T + ih}" y2="${T + ih}"/>`;
+  (o.xticks || o.xs.map((_, i) => i)).forEach(i => { if (i < n) h += `<text x="${sx(i)}" y="${H - 6}" text-anchor="middle">${o.xlab ? o.xlab(o.xs[i], i) : o.xs[i]}</text>`; });
+  if (o.band) { const up = [], dn = [];
+    o.band.hi.forEach((v, i) => { if (v != null && o.band.lo[i] != null) { up.push(`${sx(i)},${sy(v)}`); dn.unshift(`${sx(i)},${sy(o.band.lo[i])}`); } });
+    if (up.length) h += `<polygon points="${up.concat(dn).join(" ")}" fill="${o.band.color}" opacity=".16"/>`; }
+  if (o.bars) { const bw = Math.max(2, Math.min(22, iw / n * .68)), hi = o.bars.hi || null;
+    o.bars.vals.forEach((v, i) => { if (v == null) return; const y = sy(v), hh = Math.max(0, T + ih - y), r = Math.min(3, bw / 2, hh);
+      h += `<path d="M${sx(i) - bw / 2},${T + ih} v${-(hh - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${hh - r} z" fill="${o.bars.color}" opacity="${hi && !hi.has(i) ? .5 : 1}"/>`; });
+    // 이름표 — 이어진 칸은 하나로 묶고, 앞 이름표와 겹치면 위로 · 위가 모자라면 옆으로 민다
+    const put = [];
+    if (hi && o.bars.lab) for (let i = 0; i < n; i++) { if (!hi.has(i) || hi.has(i - 1)) continue;
+      let j = i; while (hi.has(j + 1)) j++;
+      const t = o.bars.lab(i, j), w = t.length * 7; let x = (sx(i) + sx(j)) / 2, y = Math.max(10, sy(Math.max(...o.bars.vals.slice(i, j + 1))) - 5);
+      for (const p of put) if (Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - y) < 12) { if (p.y - 13 >= 10) y = p.y - 13; else x = p.x + (p.w + w) / 2 + 2; }
+      put.push({x, y, w}); h += `<text class="lab" x="${x}" y="${y}" text-anchor="middle">${t}</text>`; } }
+  (o.refs || []).forEach(r => { h += `<line x1="${L}" x2="${W - R}" y1="${sy(r.y)}" y2="${sy(r.y)}" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 4"/><text class="lab" x="${L + 8}" y="${sy(r.y) - 5}" text-anchor="start">${r.label}</text>`; });
+  (o.series || []).forEach(s => {
+    const segs = []; let run = [];
+    s.vals.forEach((v, i) => { if (v == null) { if (run.length) segs.push(run); run = []; } else run.push([sx(i), sy(v)]); }); if (run.length) segs.push(run);
+    segs.forEach(pts => {
+      if (s.area) h += `<polygon points="${pts.map(p => p.join(",")).join(" ")} ${pts[pts.length - 1][0]},${T + ih} ${pts[0][0]},${T + ih}" fill="${s.color}" opacity=".12"/>`;
+      if (pts.length > 1) h += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${s.color}" stroke-width="${s.w ?? 2}" stroke-linejoin="round" stroke-linecap="round" opacity="${s.op ?? 1}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`;
+      if (s.dots || pts.length === 1) pts.forEach(p => { h += `<circle cx="${p[0]}" cy="${p[1]}" r="${s.r ?? 3}" fill="${s.color}" stroke="var(--card)" stroke-width="1.5" opacity="${s.op ?? 1}"/>`; }); });
+    if (s.end) { let li = -1; s.vals.forEach((v, i) => { if (v != null) li = i; });
+      if (li >= 0) { const near = sx(li) + 60 > W;
+        h += `<text class="lab" x="${Math.min(sx(li) + 6, W - 2)}" y="${sy(s.vals[li]) + (s.endDy ?? 4)}" text-anchor="${near ? "end" : "start"}"${near ? ` dy="-10"` : ""}>${s.end}</text>`; } }
+  });
+  if (o.tip) for (let i = 0; i < n; i++) { const a = i ? (sx(i - 1) + sx(i)) / 2 : L, b = i < n - 1 ? (sx(i) + sx(i + 1)) / 2 : W - R, t = o.tip(i);
+    if (t) h += `<g class="hit" data-tip="${esc(t)}"><rect x="${a}" y="${T}" width="${Math.max(1, b - a)}" height="${ih}"/><line class="xh" x1="${sx(i)}" x2="${sx(i)}" y1="${T}" y2="${T + ih}"/></g>`; }
+  return h + `</svg>`;
+}
+const legend = items => `<div class="legend">${items.map(([name, color, kind]) => `<span style="color:${color}"><i class="${kind || ""}"></i><span style="color:var(--ink-2)">${name}</span></span>`).join("")}</div>`;
+// 카드 하나 = 제목 · 짧은 부제(보임) · 긴 설명(foot — GX.tips 가 느낌표 뒤로 접는다) · 차트
+function mount(id, title, sub, draw, opt = {}) {
+  const el = $(id); el.innerHTML = `<h3>${title}${sub ? ` <small>${sub}</small>` : ""}</h3>${opt.legend || ""}<div class="ch"></div>${opt.foot ? `<div class="foot">${opt.foot}</div>` : ""}`;
+  CHARTS.push({el: el.querySelector(".ch"), draw});
+}
+const blank = (id, title, why) => { $(id).innerHTML = `<h3>${title}</h3><div class="empty">${why}</div>`; };
+function drawAll() { CHARTS.forEach(c => { const w = Math.floor(c.el.clientWidth); if (w > 40) c.el.innerHTML = c.draw(w); }); }
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 120); });
+const ends = xs => xs.length > 2 ? [0, Math.floor((xs.length - 1) / 2), xs.length - 1] : xs.map((_, i) => i);
+
+// 다른 출시 게임 띠 — 게임마다 점(회색) · 중앙값 눈금 · 이 게임(파랑). 순위 문장은 타일이 쓴다
+function strip(W, others, me, fmt) {
+  const H = 30, L = 7, R = 7, vals = others.map(o => o.v).concat(me == null ? [] : [me]); if (!vals.length) return "";
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 1e-6; lo -= 1e-6; }
+  const sx = v => L + (v - lo) / (hi - lo) * (W - L - R), med = median(others.map(o => o.v));
+  let h = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="${L}" x2="${W - R}" y1="15" y2="15" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>`;
+  if (med != null) h += `<line x1="${sx(med)}" x2="${sx(med)}" y1="7" y2="23" stroke="var(--ink-2)" stroke-width="1.5" data-tip="다른 출시 게임 중앙값 <b>${fmt(med)}</b>"/>`;
+  others.forEach(o => { h += `<circle cx="${sx(o.v)}" cy="15" r="3.5" fill="var(--ink-3)" opacity=".6" stroke="var(--card)" stroke-width="1" data-tip="${esc(`<b>${esc(o.name)}</b> ${fmt(o.v)} · ${F.n(o.n)}명`)}"/>`; });
+  if (me != null) h += `<circle cx="${sx(me)}" cy="15" r="6.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2" data-tip="<b>이 게임</b> ${fmt(me)}"/>`;
+  return h + `</svg>`;
+}
+
+// ── 히어로 ──
+function nav() {
+  GX.gameNav($("games"), D.order, k => D.games[k].name, cur);
+  $("games").querySelectorAll(".gx-game").forEach(b => b.addEventListener("click", () => useGame(b.dataset.g, true)));
+}
+// 알약 글씨 — 게임 색이 어두우면(리본 도넛 진한 빨강 등) 흰 글씨. 밝은 색은 공용 CSS 의 검은 글씨 그대로
+function pill(t, k) {
+  const c = (GX.GAMES[k] || {}).color || "#ffffff", [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  $("pill").textContent = t; $("pill").style.color = .2126 * r + .7152 * g + .0722 * b < .18 ? "#ffffff" : "";
+}
+function hero() {
+  GX.hero($("hero"), G.key, G.name);
+  const ld = G.daily[G.daily.length - 1];
+  pill(`출시 ${G.age}일차`, G.key);
+  $("stat").textContent = `마케팅 진행 중 · ${F.md(ld.d)} 광고비 ${F.usd(ld.cost, 0)} · 최근 7일 하루 평균 ${F.usd(G.spend7, 0)}`;
+  $("hdoc").textContent = `유료 시작 ${G.start} · ${G.plat === "aos" ? "Android" : "iOS"} · 누적 광고비 ${F.usd(G.head.cost, 0)} · 설치 ${F.n(G.head.n)}명 · 접속 ${F.md(G.obs_ev)} · 매출 ${F.md(G.obs_rev)} 까지 관측`;
+}
+
+// ── ① 판정 · 예상 곡선 ──
+const VCLS = {"확대 검토": "ok", "유지": "ok", "재개 검토": "ok", "축소 검토": "wait", "판단 보류": "wait", "중단 검토": "bad", "종료 유지": "bad"};
+const VICON = {ok: "●", wait: "▲", bad: "■", none: "○"};
+// 기준표 눈금 — 60 · 80 · 100 (보고서 판정 기준 그대로). 값이 든 칸만 진하게
+function gauge(v) {
+  const W = 340, max = 1.3, sx = x => 2 + Math.min(Math.max(x, 0), max) / max * (W - 4);
+  const Z = [[0, .6, "중단 검토", "60% 미만"], [.6, .8, "축소", "60~80"], [.8, 1, "유지", "80~100"], [1, max, "확대", "100% 이상"]];
+  let h = `<svg width="100%" viewBox="0 0 ${W} 66" style="max-width:${W}px;margin-top:10px;display:block" aria-hidden="true">`;
+  Z.forEach(([a, b, nm, rg]) => { const on = v != null && v >= a && (v < b || b === max), cx = (sx(a) + sx(b)) / 2;
+    h += `<rect x="${sx(a) + 1}" y="20" width="${sx(b) - sx(a) - 2}" height="9" rx="2.5" fill="var(${on ? "--zone-on" : "--zone"})"/>`
+      + `<text x="${cx}" y="45" text-anchor="middle" style="font:${on ? 600 : 400} 11.5px var(--font);fill:var(${on ? "--ink" : "--ink-3"})">${nm}</text>`
+      + `<text x="${cx}" y="60" text-anchor="middle" style="font:400 10.5px var(--mono);fill:var(--ink-3)">${rg}</text>`; });
+  if (v != null) h += `<path d="M${sx(v)},19 l-6,-11 h12 z" fill="var(--ink)"/><rect x="${sx(v) - 1}" y="18" width="2" height="13" fill="var(--ink)"/>`;
+  return h + `</svg>`;
+}
+function verdict() {
+  const V = G.verdict, FC = G.forecast, c = VCLS[V.label] || "none";
+  const refs = V.refs.map(r => `<div>${r.how} <b>${F.p(r.d120)}</b> · ${F.n(r.n)}명</div>`);
+  if (FC) refs.push(`<div>ROAS 예측 보드 합산 <b>${F.p(FC.d120[0])}</b> (${F.p(FC.d120[1])}~${F.p(FC.d120[2])}) · 설치 ${F.md(FC.from)}~${F.md(FC.to)}</div>`);
+  const op = V.opinion ? `<details><summary>근거 — 보고서의 마케팅 의견 전문</summary><div class="op">${V.opinion}</div></details>`
+    : `<div class="how">${V.note === "pending" ? "의견 작성 대기 — 기준표 판정만 먼저 보인다. 해석은 다음 회차에 다시 쓴다" : "보고서에 마케팅 의견 절이 없다"}</div>`;
+  $("verdict").innerHTML = `<div class="k">판정 · D14 보고서(관측 마감 ${esc(V.T)} · 숫자 계산 ${esc(String(V.created).slice(0, 10))})</div><div class="badge ${c}"><i>${VICON[c]}</i>${esc(V.label)}</div>
+    <div class="k">120일 예상 ROAS</div><div class="big">${F.p(V.d120)}<small>목표 100%</small></div>${gauge(V.d120)}
+    <div class="how">${V.act_k == null ? "판정에 쓴 계산을 스냅숏에서 찾지 못했다" : `${V.act_k}일 실적 <b>${F.p(V.act)}</b> 에서 · 설치 ${F.md(V.from)}~${F.md(V.to)} · ${F.n(V.n)}명`}${V.lift ? " · D7 잔존 15% 이상이라 한 칸 올림" : ""}</div>
+    ${refs.length ? `<div class="refs">다른 계산(판정에 안 씀) — 설치 기간과 기준이 달라 값이 다르다${refs.join("")}</div>` : ""}${op}`;
+  if (!FC) return blank("fc", "누적 ROAS — 실측과 120일 예상", "아직 곡선이 없습니다 — 7일 실적이 끝난 설치 주가 생기면 그려집니다.");
+  const on = (a, f) => a.map((v, i) => f(FC.ks[i]) ? v : null), past = k => k <= FC.T, next = k => k >= FC.T;
+  const XT = [0, 7, 14, 28, 45, 60, 90, 120].map(k => FC.ks.indexOf(k)).filter(i => i >= 0);
+  const tk = []; for (let v = 0; v < Math.max(1.02, ...FC.hi) + .25; v += .25) tk.push(v);
+  mount("fc", "누적 ROAS — 실측과 120일 예상", `ROAS 예측 보드 합산 · 설치 ${F.md(FC.from)}~${F.md(FC.to)} · ${F.n(FC.n)}명`, W => plot({W, H: 300, R: 64, xnum: true, label: "누적 ROAS 곡선", xs: FC.ks,
+    xticks: W < 520 ? XT.filter(i => ![7, 45].includes(FC.ks[i])) : XT, xlab: k => "D" + k, yfmt: v => F.p(v, 0), tk, band: {lo: on(FC.lo, next), hi: on(FC.hi, next), color: "var(--s1)"},
+    refs: [{y: 1, label: "회수 100%"}, {y: .8, label: "통과선 80%"}],
+    series: [{color: "var(--s1)", vals: on(FC.pt, past), w: 2.5}, {color: "var(--s1)", vals: on(FC.pt, next), dash: "5 4", end: `D120 ${F.p(FC.d120[0])}`}],
+    tip: i => `<b>D${FC.ks[i]}</b> ${past(FC.ks[i]) ? "실측" : "예상"} ${F.p(FC.pt[i])}${past(FC.ks[i]) ? "" : ` (${F.p(FC.lo[i])}~${F.p(FC.hi[i])})`}`}),
+    {legend: legend([["실측(D" + FC.T + " 까지)", "var(--s1)"], ["예상", "var(--s1)", "dash"], ["80% 구간", "color-mix(in srgb,var(--s1) 35%,transparent)", "bar"]]),
+     foot: `끝값 <b>${F.p(FC.d120[0])}</b> (${F.p(FC.d120[1])}~${F.p(FC.d120[2])}) — 판정 값 ${F.p(V.d120)} 과 공식은 같고 설치 기간과 이어 붙인 시점이 다르다. 판정 값은 보고서를 낸 때에 고정, 이 곡선은 회차마다 갱신된다. 실측은 합친 주 가운데 가장 어린 주의 나이에서 끝난다.`});
+}
+
+// ── ① 지표 타일 다섯 ──
+function mtiles() {
+  const H = G.head, B = G.bench, l7 = H.last7;
+  const cap = (list, me, fmt, low) => { if (!list.length) return "견줄 다른 출시 게임 없음";
+    const med = fmt(median(list.map(o => o.v)));
+    if (me == null) return `다른 출시 게임 ${list.length}개 중앙값 <b>${med}</b>`;
+    return `다른 출시 게임과 견주면 <b>${list.length + 1}개 중 ${1 + list.filter(o => low ? o.v < me : o.v > me).length}위</b>${low ? "(낮은 순)" : ""} · 중앙값 ${med}`; };
+  const recent = (v, fmt, ...by) => `최근 7일 설치분 ${fmt(v)} · ${by.join(" · ")}`, won = v => F.usd(v, 0);
+  // 광고비를 나누는 값(ROAS · CPI)은 광고를 끈 주에 뒤틀린다 — 7일 중 하루 $100 넘은 날이 절반이 안 되면 값 대신 그 사실을 적는다
+  const paid = (on, days, line) => on * 2 < days ? `최근 7일은 광고비가 적어 견주지 않음(하루 ${won(l7.on_min)} 넘은 날 ${on}일)` : line;
+  const D7 = " · 최근 7일 = D1 관측이 끝난 설치일 마지막 7개(메인 요약과 같은 값)";
+  const T = [
+    {k: "D1 잔존", v: H.ret["1"].v, n: H.ret["1"].n, fmt: F.p, list: B.ret1, s: recent(l7.ret1, F.p, F.n(l7.ret1_n) + "명"), tip: "설치 다음날 인앱 이벤트가 1건 이상인 광고 유저 ÷ 광고 유저 · D1 이 끝난 설치일만" + D7},
+    {k: "D7 잔존", v: H.ret["7"].v, n: H.ret["7"].n, fmt: F.p, list: B.ret7, s: "", tip: "설치 7일째 인앱 이벤트가 있는 광고 유저 ÷ 광고 유저 · D7 이 끝난 설치일만"},
+    {k: "D1 ROAS", v: H.roas["1"].v, n: H.roas["1"].n, fmt: F.p, list: B.roas1, s: paid(l7.roas1_on, l7.roas1_days, recent(l7.roas1, F.p, "광고비 " + won(l7.roas1_cost))),
+      tip: `설치 후 1일째까지 누적 매출(오가닉 포함) ÷ 광고비 · 광고 유저만 ${F.p(H.roas_paid["1"])}` + D7},
+    {k: "D7 ROAS", v: H.roas["7"].v, n: H.roas["7"].n, fmt: F.p, list: B.roas7, s: `광고 유저만 ${F.p(H.roas_paid["7"])}`, tip: "설치 후 7일째까지 누적 매출(오가닉 포함) ÷ 광고비 · D7 매출 관측이 끝난 설치일만"},
+    {k: "CPI", v: H.cpi, n: H.n, fmt: v => F.usd(v), list: B.cpi, low: true, s: paid(l7.on, l7.days, recent(l7.cpi, v => F.usd(v), F.n(l7.n) + "명", "광고비 " + won(l7.cost))), tip: "광고비 ÷ 광고 설치 · 전체 마케팅 기간 · 최근 7일 = 설치일 마지막 7개"}];
+  $("mtiles").innerHTML = T.map((t, i) => `<div class="card mt"><div class="k" data-tip="${esc(t.tip)}">${t.k}</div><div class="v">${t.fmt(t.v)}</div>
+    <div class="s">${t.v == null ? "관측 전" : `${F.n(t.n)}명`}</div><div class="s">${t.v == null ? "" : t.s}</div><div class="ch" data-strip="${i}"></div><div class="cap">${cap(t.list, t.v, t.fmt, t.low)}</div></div>`).join("");
+  $("mtiles").querySelectorAll("[data-strip]").forEach(el => { const t = T[+el.dataset.strip]; CHARTS.push({el, draw: W => strip(W, t.list, t.v, t.fmt)}); });
+}
+
+// ── ① ROAS 진행 · 설치 주별 · 설치일별 ──
+function curve() {
+  const ks = G.curve.ks, O = G.curve.others, me = ks.map(k => { const c = G.head.roas[String(k)]; return c && c.n >= 30 ? c.v : null; });
+  const med = ks.map((_, i) => { const a = O.map(o => o.v[i]).filter(v => v != null); return a.length >= 3 ? median(a) : null; });
+  mount("curve", "ROAS 진행 D0~D14", "설치 후 k일째까지 누적", W => plot({W, H: 280, R: 70, label: "ROAS 진행", xs: ks, xlab: k => "D" + k, xticks: ks.map((_, i) => i).filter(i => i % 2 === 0), yfmt: v => F.p(v, 0),
+    series: O.map(o => ({color: "var(--ink-3)", vals: o.v, w: 1, op: .35})).concat([{color: "var(--ink-2)", vals: med, w: 1.5, dash: "4 3", end: "중앙값", endDy: 12},
+      {color: "var(--s1)", vals: me, w: 2.75, dots: true, end: "이 게임"}]),
+    tip: i => { const a = O.map(o => ({n: o.name, v: o.v[i]})).filter(x => x.v != null).sort((x, y) => y.v - x.v), c = G.head.roas[String(ks[i])];
+      return `<b>D${ks[i]}</b> 이 게임 ${me[i] == null ? "관측 전" : `<b>${F.p(me[i])}</b> (${F.n(c.n)}명)`}<br>다른 출시 게임 ${a.length}개 · 중앙값 ${F.p(med[i])}${a.length ? `<br>최고 ${esc(a[0].n)} ${F.p(a[0].v)} · 최저 ${esc(a[a.length - 1].n)} ${F.p(a[a.length - 1].v)}` : ""}`; }}),
+    {legend: legend([["이 게임", "var(--s1)"], ["다른 출시 게임(하나에 한 줄)", "var(--ink-3)"], ["중앙값", "var(--ink-2)", "dash"]]),
+     foot: "게임마다 전체 마케팅 기간에서 k일째까지 매출 관측이 끝난 설치일만 합산한다. 다른 게임은 성숙 설치 200명 이상인 칸만, 이 게임보다 늦게 나온 게임도 넣는다. Bash Fiesta · Bakery Rush · Color Crush Cannon 은 뺐다(장수 · iOS 병행)."});
+}
+function weeks() {
+  const R = G.weeks, T = "설치 주별 — 판정대로 가고 있는가";
+  if (!R.length) return blank("weeks", T, "7일 실적이 끝난 설치 주가 아직 없습니다.");
+  $("weeks").innerHTML = `<h3>${T} <small>판정 값 ${F.p(G.verdict.d120)}</small></h3><div class="tw"><table><thead><tr><th>설치 주</th><th>설치</th><th>CPI</th><th class="sep">D7 ROAS</th><th>실측 끝</th><th class="sep">120일 예상</th></tr></thead><tbody>${R.map(r =>
+    `<tr class="${r.small ? "dim" : ""}"><td>${F.md(r.from)}~${F.md(r.to)}</td><td>${F.n(r.n)}</td><td>${F.usd(r.cpi)}</td><td class="sep">${F.p(r.roas7)}</td><td>D${r.a} ${F.p(r.roas_a)}</td><td class="sep">${r.d120 ? `${F.p(r.d120[0])}<small>${F.p(r.d120[1])}~${F.p(r.d120[2])}</small>` : "–"}</td></tr>`).join("")}</tbody></table></div>
+    <div class="foot">ROAS 예측 보드의 주별 값 그대로(월~일 설치 · 오가닉 포함). 작은 글씨 = 80% 구간 · 흐린 줄 = 설치가 적어 합산에서 뺀 주. 뒤에 들어온 주의 예상이 판정 값보다 낮아지면 판정이 그대로인지 다시 볼 때다.</div>`;
+}
+function trend() {
+  const A = G.daily.slice(-30), xs = A.map(r => r.d);
+  const M = [["CPI", "cpi", v => F.usd(v), v => "$" + v.toFixed(v < 10 ? 1 : 0)], ["D1 잔존", "ret1", v => F.p(v), v => F.p(v, 0)], ["D1 ROAS", "roas1", v => F.p(v), v => F.p(v, 0)]];
+  $("trend").innerHTML = `<h3>설치일별 추이 <small>최근 ${A.length}일 · 그날 설치한 유저</small></h3><div class="minis">${M.map((m, i) => `<div><h4>${m[0]}</h4><div class="ch" data-mini="${i}"></div></div>`).join("")}</div><div class="foot">설치 30명 미만인 날은 점을 찍지 않는다. 끝의 하루 이틀은 관측이 안 끝나 비어 있다.</div>`;
+  $("trend").querySelectorAll("[data-mini]").forEach(el => { const m = M[+el.dataset.mini], vals = A.map(r => r.n >= 30 ? r[m[1]] : null);
+    CHARTS.push({el, draw: W => vals.some(v => v != null) ? plot({W, H: 190, L: 40, R: 12, label: m[0], xs, xlab: F.md, xticks: ends(xs), yfmt: m[3], nt: 3,
+      series: [{color: "var(--s1)", vals, w: 2, dots: xs.length <= 14}],
+      tip: i => `<b>${A[i].d}</b> 설치 ${F.n(A[i].n)}명 · 광고비 ${F.usd(A[i].cost, 0)}<br>${m[0]} ${A[i].n < 30 ? "설치 30명 미만" : A[i][m[1]] == null ? "값 없음(관측 전이거나 광고비 0)" : `<b>${m[2](A[i][m[1]])}</b>`}`}) : `<div class="empty">그릴 날이 없습니다(하루 설치 30명 미만)</div>`}); });
+}
+
+// ── ① 광고 세트 · 국가 ──
+const cell = (v, n, min, f, sep) => `<td class="${(sep ? "sep" : "") + (n < min ? " dim" : "")}">${f(v)}</td>`;
+function adsets() {
+  const S = G.adsets, mx = Math.max(...S.rows.map(r => r.cost), 1);
+  const rows = S.rows.map(r => `<tr><td title="${esc(r.a)}"><span class="cbar" style="width:${Math.max(2, r.cost / mx * 70)}px"></span>${esc(r.a)}</td>
+    <td class="sep">${F.usd(r.cost, 0)}</td><td>${F.p(S.total_cost ? r.cost / S.total_cost : null)}</td><td>${F.n(r.n)}</td><td>${F.usd(r.cpi)}</td>${cell(r.ret1, r.ret1_n, S.min_n, F.p, true)}${cell(r.ret7, r.ret7_n, S.min_n, F.p)}
+    ${["0", "1", "3"].map((k, i) => cell(r.roas[k], r.n, S.min_n, F.p, !i)).join("")}${cell(r.roas["7"], r.roas7_n, S.min_n, F.p)}<td class="sep">${F.f(r.lv0)}</td></tr>`).join("");
+  $("adsets").innerHTML = `<h3>광고 세트 <small>광고비 순 · 흐린 칸 = 설치 ${S.min_n}명 미만</small></h3>
+    <div class="tw"><table><thead><tr><th>광고 세트</th><th class="sep">광고비</th><th>비중</th><th>설치</th><th>CPI</th><th class="sep">D1 잔존</th><th>D7 잔존</th><th class="sep">D0 ROAS</th><th>D1</th><th>D3</th><th>D7</th><th class="sep">D0 평균 레벨</th></tr></thead>
+    <tbody>${rows}${S.rest ? `<tr class="rest"><td colspan="12">그 외 ${S.rest}개 · 광고비 ${F.usd(S.rest_cost, 0)} — UA 보드에서 전체 보기</td></tr>` : ""}</tbody></table></div>
+    <div class="foot">광고 유저만 센다 — 오가닉 매출은 광고 세트로 나눌 수 없어 위 타일(오가닉 포함)보다 낮다. 값은 전체 마케팅 기간에서 관측이 끝난 설치일 합산.</div>`;
+}
+function geo() {
+  const C = G.countries;
+  if (!C || !C.rows.length) { $("geo").innerHTML = `<summary>국가별 <small>국가 광고비가 아직 없다</small></summary>`; return; }
+  $("geo").innerHTML = `<summary>국가별 <small>광고비 순 ${C.rows.length}개국${C.rest ? ` · 그 외 ${C.rest}개국은 KPI 보드` : ""} · 광고 유저만</small></summary>
+    <div class="tw"><table><thead><tr><th>국가</th><th class="sep">광고비</th><th>비중</th><th>설치</th><th>CPI</th><th class="sep">D1 잔존</th><th>D7 잔존</th><th class="sep">D1 ROAS</th><th>D7 ROAS</th></tr></thead><tbody>${C.rows.map(r =>
+      `<tr><td>${esc(r.cc)}</td><td class="sep">${F.usd(r.cost, 0)}</td><td>${F.p(r.share)}</td><td>${F.n(r.n)}</td><td>${F.usd(r.cpi)}</td>${cell(r.ret1, r.ret1_n, 30, F.p, true)}${cell(r.ret7, r.ret7_n, 30, F.p)}<td class="sep">${F.p(r.roas1)}</td>${cell(r.roas7, r.roas7_n, 30, F.p)}</tr>`).join("")}</tbody></table></div>`;
+}
+
+// ── ② 게임 지표 ──
+function playtime() {
+  const P = G.playtime, mn = v => v == null ? "–" : v.toFixed(1) + "분";
+  const tile = (k, v, s, tip) => `<div class="card t"><div class="k"${tip ? ` data-tip="${esc(tip)}"` : ""}>${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const K = ["활동 유저 하루 플레이", "설치 당일 플레이 중앙값", "다음날 돌아온 유저의 첫날", "안 돌아온 유저의 첫날"];
+  if (!P) { $("pttiles").innerHTML = K.map(k => tile(k, "–", NOT_SENT)).join(""); return blank("ptday", "날짜별 플레이 시간", NOT_SENT); }
+  const gap = P.d0_ret && P.d0_noret ? ` · 돌아온 쪽이 ${(P.d0_ret / P.d0_noret).toFixed(1)}배` : "";
+  $("pttiles").innerHTML = tile(K[0], mn(P.per_active), `${F.n(P.userdays)} 유저-일 평균`, "그날 인앱 이벤트가 있는 유저 1명당, 그날 끝난 판의 플레이 시간 합")
+    + tile(K[1], mn(P.d0_med), `신규 ${F.n(P.d0_n)}명`, "설치 당일 끝난 판의 플레이 시간 합 · 기록 없음 = 0 포함")
+    + tile(K[2], mn(P.d0_ret), P.n1 ? `${F.n(P.n1)}명 평균` : "D1 관측 전", "설치 다음날 접속한 유저의 설치 당일 플레이")
+    + tile(K[3], mn(P.d0_noret), P.n0 ? `${F.n(P.n0)}명 평균${gap}` : "D1 관측 전", "설치 다음날 접속이 없는 유저의 설치 당일 플레이");
+  const A = P.daily.slice(-30), xs = A.map(r => r.d);
+  mount("ptday", "날짜별 플레이 시간", "활동 유저 1명당 하루(분)", W => plot({W, H: 172, label: "날짜별 플레이 시간", xs, xlab: F.md, xticks: ends(xs), yfmt: v => v.toFixed(0) + "분", nt: 3,
+    series: [{color: "var(--s1)", vals: A.map(r => r.v), w: 2, dots: xs.length <= 14}], tip: i => `<b>${A[i].d}</b> ${mn(A[i].v)}`}), {foot: "끝난 판(클리어 · 실패)만 세어 실제보다 짧다."});
+}
+function funnel() {
+  const Fu = G.funnel, T = "레벨 도달 · 이탈 · 실패";
+  $("pop2").textContent = `전체 유저(오가닉 포함)${Fu ? ` · 레벨 = 설치 ${F.md(Fu.from)}~${F.md(Fu.to)} 유저의 설치 후 1일(D1)까지` : ""}`;
+  if (!Fu || !Fu.rows.length) { blank("leak", "가장 많이 새는 레벨", "–"); return blank("funnel", T, "D1 까지 끝난 설치일이 없어 레벨 지표를 내지 못합니다."); }
+  const R = Fu.rows, xs = R.map(r => r.lv), minRp = Math.max(30, Fu.users * .02), FN = Fu.giveup ? "포기율" : "실패율";
+  const top = R.filter(r => r.rp >= minRp && r.lv > 1).sort((a, b) => b.churn - a.churn).slice(0, 6), hi = new Set(top.slice(0, 3).map(r => R.indexOf(r)));
+  const tip = i => { const r = R[i]; return `<b>LV ${r.lv}</b> 도달 ${F.p(r.reach)} (${F.n(r.rn)}명)<br>이탈률 <b>${F.p(r.churn)}</b> — 앞 레벨까지 온 ${F.n(r.rp)}명 중 ${F.n(r.rp - r.rn)}명이 못 넘음`
+    + (r.fail != null ? `<br>${FN} ${F.p(r.fail)} (판 ${F.n(r.plays)})` : "") + (r.sec != null ? `<br>판 시간 ${F.f(r.sec, 0)}초` : ""); };
+  const xticks = xs.map((_, i) => i).filter(i => xs[i] === 1 || xs[i] % 5 === 0);
+  mount("funnel", T, `신규 ${F.n(Fu.users)}명 · LV 1~${xs[xs.length - 1]}${Fu.nofail ? ` · 실패율은 ${NOT_SENT}` : ""}${Fu.lv_note ? ` · ${esc(Fu.lv_note.split(" — ")[0])}` : ""}`, W =>
+    plot({W, H: 170, label: "레벨 도달률", xs, xticks, xlab: () => "", yfmt: v => F.p(v, 0), ymax: 1, nt: 2, B: 8, series: [{color: "var(--s1)", vals: R.map(r => r.reach), w: 2, area: true}], tip})
+    + plot({W, H: 210, label: "레벨 이탈률", xs, xticks, yfmt: v => F.p(v, 0), nt: 3, T: 22, bars: {vals: R.map(r => r.churn), color: "var(--s2)", hi, lab: (i, j) => "LV" + R[i].lv + (j > i ? "~" + R[j].lv : "")},
+      series: Fu.nofail ? [] : [{color: "var(--s3)", vals: R.map(r => r.fail), w: 1.75, dots: xs.length <= 40, r: 2.5}], tip}),
+    {legend: legend([["도달률(위)", "var(--s1)"], ["이탈률(아래 막대)", "var(--s2)", "bar"]].concat(Fu.nofail ? [] : [[FN + "(아래 선)", "var(--s3)"]])),
+     foot: `${Fu.lv_note ? esc(Fu.lv_note) + " · " : ""}이탈률 = 앞 레벨까지 온 유저 중 이 레벨을 못 넘은 비율 · 진한 막대 = 가장 많이 새는 세 곳${Fu.nofail ? "" : ` · ${FN} = ${Fu.giveup ? "포기한" : "실패한"} 판 ÷ 판${Fu.giveup ? "(이 게임은 게임오버가 없어 다시 하기 · 막힌 판 버림을 센다)" : ""}`}. 레벨은 LV 60 까지, 도달 20명 미만이면 끊는다 — 전체 표는 일반 지표 보드.`});
+  $("leak").innerHTML = `<h3>가장 많이 새는 레벨 <small>앞 레벨 도달 ${F.n(minRp)}명 이상</small></h3><div class="tw"><table><thead><tr><th>레벨</th><th>앞 레벨 도달</th><th>이탈률</th>${Fu.nofail ? "" : `<th>${FN}</th>`}<th>판 시간</th></tr></thead><tbody>${top.map(r =>
+    `<tr><td>LV ${r.lv}</td><td>${F.n(r.rp)}명</td><td>${F.p(r.churn)}</td>${Fu.nofail ? "" : `<td>${F.p(r.fail)}</td>`}<td>${r.sec == null ? "–" : F.f(r.sec, 0) + "초"}</td></tr>`).join("")}</tbody></table></div>
+    <div class="foot">LV 1 은 뺐다 — 설치만 하고 안 한 유저가 섞인다.</div>`;
+}
+
+// ── ③ 매출 비중 ──
+function money() {
+  const M = G.money;
+  if (!M.ok) { $("pop3").textContent = "전체 유저 · 활동일 기준"; blank("mix", "매출 구성", esc(M.why)); return blank("money", "활동 유저 1명당 하루 매출", "관측 전"); }
+  $("pop3").textContent = `전체 유저 · 활동일 ${F.md(M.from)}~${F.md(M.to)} (광고 매출이 도착한 날까지)`;
+  const COL = {iap: "var(--s3)", rewarded: "var(--s1)", interstitial: "var(--s2)", banner: "var(--s0)"}, tot = M.iap + M.fmt_rev, share = p => tot ? p.rev / tot : null;
+  const parts = [{f: "iap", name: "IAP(결제)", rev: M.iap}].concat(M.fmt), top = G.verdict.top10;
+  $("mix").innerHTML = `<h3>매출 구성 <small>합계 ${F.usd(tot, 0)} · 활동 유저 1명당 하루 ${F.usd(M.act ? tot / M.act : null, 3)}</small></h3>
+    <div class="seg"></div>
+    <div class="tw"><table><thead><tr><th>종류</th><th>매출</th><th>비중</th><th class="sep">노출</th><th>eCPM</th><th>노출 / 활동 유저-일</th></tr></thead><tbody>${parts.map(p =>
+      `<tr><td><span class="sw" style="background:${COL[p.f]}"></span>${p.name}</td><td>${F.usd(p.rev, 0)}</td><td>${F.p(share(p))}</td><td class="sep">${p.imps == null ? "–" : F.n(p.imps)}</td><td>${p.imps ? F.usd(p.rev / p.imps * 1000) : "–"}</td><td>${p.imps && M.act ? F.f(p.imps / M.act, 2) : "–"}</td></tr>`).join("")}</tbody></table></div>
+    <div class="foot keep">결제 ${F.n(M.payers)} 유저-일${top != null ? ` · <b>상위 10명이 매출의 ${F.p(top)}</b>(D14 보고서 관측 창 ${F.n(G.verdict.base_n)}명) — 쏠림이 크면 ROAS 차이를 단정하지 않는다` : ""}</div>`;
+  // 막대 안 글씨는 칸이 넉넉할 때만(약 90px) — 폰에서 잘렸다
+  CHARTS.push({el: $("mix").querySelector(".seg"), draw: W => parts.map(p => `<div style="flex:${Math.max(p.rev, 0.0001)} 1 0;background:${COL[p.f]}" data-tip="<b>${p.name}</b> ${F.usd(p.rev, 0)} · ${F.p(share(p))}">${share(p) * W >= 90 ? `${p.name.replace("(결제)", "")} ${F.p(share(p))}` : ""}</div>`).join("")});
+  const A = M.daily.slice(-30), xs = A.map(r => r.d), sum = r => r.iaa == null ? null : r.iaa + (r.iap || 0);
+  mount("money", "활동 유저 1명당 하루 매출", "광고 + IAP", W => plot({W, H: 250, L: 48, label: "활동 유저 1명당 하루 매출", xs, xlab: F.md, xticks: ends(xs), yfmt: v => "$" + v.toFixed(2),
+    series: [{color: "var(--s1)", vals: A.map(sum), w: 2, dots: xs.length <= 14}], tip: i => `<b>${A[i].d}</b> ${F.usd(sum(A[i]), 3)}<br>광고 ${F.usd(A[i].iaa, 3)} · IAP ${F.usd(A[i].iap, 3)}`}));
+}
+
+const MORE = [["general.html", "일반 지표 — 레벨 전체 표 · 플레이 시간 · 수익화 세부"], ["ua.html", "UA · 마케팅 — 캠페인 · 광고 세트 전체"], ["kpi.html", "KPI — 국가 전체"], ["payback.html", "ROAS 예측 — 주별 예측 · 캠페인 분해"], ["launch.html", "마케팅 보고서 — D14 판정과 해석"]];
+const boardUrl = (f, k) => `${f}?game=${encodeURIComponent(k)}${f === "launch.html" ? "&n=14" : ""}`;
+function useGame(k, push) {
+  cur = k; G = D.games[k]; GX.rememberGame(k); CHARTS.length = 0;
+  if (push) { const u = new URL(location.href); u.searchParams.set("game", k); history.replaceState(null, "", u); }
+  $("board").hidden = false; notices(); nav(); hero(); verdict(); mtiles(); curve(); weeks(); trend(); adsets(); geo(); playtime(); funnel(); money();
+  $("more").innerHTML = MORE.map(([f, t]) => `<a href="${esc(boardUrl(f, k))}" data-keep-hash>${t} →</a>`).join(""); GX.withHash($("more"));
+  drawAll();
+}
+
+// 알림 — ① 이 화면만 지난 회차(추출만 실패: boards.js 의 갱신 시각이 UA 보드보다 앞) ② 전부 멈춤(자료 시각이 15시간 넘음 — 회차 사이는 길어야 13.5시간) ③ 이번 회차에 못 만든 게임
+const STALE_H = 15;
+function notices() {
+  const at = String(D.source_at || ""), t = Date.parse(at.replace(" ", "T") + "+09:00"), B = window.BOARDS || {}, miss = Object.values(D.failed || {}), out = [];
+  if (B.game && B.ua && B.game < B.ua) out.push(`이 화면만 지난 회차 자료입니다 — ${esc(B.game)} 에 만들었고, 다른 보드는 ${esc(B.ua)} 에 갱신됐습니다.`);
+  else if (t && Date.now() - t > STALE_H * 3600e3) out.push(`${esc(at.slice(5, 16))} 자료입니다 — 그 뒤 갱신이 안 됐습니다.`);
+  if (miss.length) out.push(`이번 회차에 화면을 만들지 못한 게임: ${miss.map(esc).join(" · ")} — 다른 보드에는 그대로 있습니다.`);
+  $("notice").innerHTML = out.map(s => `<div class="note warn">${s}</div>`).join("");
+}
+// 보드 없이 안내만 — 끝난 게임 · 이번 회차에 못 만든 게임. 다른 게임을 대신 보여 주지 않는다
+function aside(k, name, tag, html, cls) {
+  GX.hero($("hero"), k, name); pill(tag, k); nav(); $("notice").innerHTML = `<div class="note${cls || ""}">${html}</div>`; GX.withHash($("notice"));
+}
+const boardLink = (f, k, t) => `<a href="${esc(boardUrl(f, k))}" data-keep-hash>${t}</a>`;
+function boot(data) {
+  D = data; $("lock").hidden = true; $("gen").textContent = `자료 ${D.source_at || "–"}`;
+  const q = Q.get("game"), last = GX.lastGame(), has = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
+  if (q && has(D.failed, q)) return aside(q, D.failed[q], "만들지 못함", `이번 회차에 ${esc(D.failed[q])} 화면을 만들지 못했습니다 — 보드에는 그대로 있습니다: ${boardLink("ua.html", q, "UA · 마케팅")} · ${boardLink("general.html", q, "일반 지표")} · ${boardLink("launch.html", q, "마케팅 보고서")}`, " warn");
+  if (q && !D.games[q] && has(D.ended, q)) return aside(q, D.ended[q], "마케팅 종료", `마케팅이 끝난 게임입니다 — 기록은 ${boardLink("launch.html", q, "마케팅 보고서")}에 있습니다.`);
+  if (!D.order.length) { $("notice").innerHTML = `<div class="note">지금 게임 화면에 붙은 게임이 없습니다 — D14 보고서가 나왔고 마케팅이 살아 있는 게임에 붙습니다.</div>`; return; }
+  useGame(D.games[q] ? q : D.games[last] ? last : D.order[0]);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+}
+
+/* ── 데이터: 평문(game-data.js, 로컬) → 암호문(game-data.enc.js, 공개 URL) — 다른 보드와 같은 형식·같은 비밀번호·같은 저장 키 ── */
+const PWKEY = "genboard:pass", b64 = GX.b64;
+async function decryptData(enc, pass) {
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(enc.salt), iterations: enc.iter, hash: "SHA-256"}, km, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(enc.iv)}, key, b64(enc.ct));
+  if (enc.z === "gzip") return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const locked = h => { $("lock").hidden = false; $("lock").innerHTML = h; };
+function showUnlock(enc, err) {
+  locked(`<div class="lock"><b>게임 화면</b><div class="${err ? "err" : "muted"}" style="margin:8px 0 0;font-size:13px">${err || "집계 데이터는 암호화되어 있습니다. 비밀번호를 입력하면 이 브라우저 안에서만 풉니다."}</div>
+    <form id="pwform"><input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password"><button type="submit">열기</button></form></div>`);
+  $("pwform").onsubmit = async ev => { ev.preventDefault();
+    const pass = $("pw").value; let data;
+    try { data = await decryptData(enc, pass); } catch (e) { return showUnlock(enc, "비밀번호가 맞지 않습니다."); }
+    try { localStorage.setItem(PWKEY, pass); } catch (e) {}
+    boot(data); };
+  $("pw").focus();
+}
+(async function init() {
+  const plain = window.GAME_DATA, enc = window.GAME_DATA_ENC;
+  if (plain && plain.games) return boot(plain);
+  if (!enc) return locked(`<div class="empty">game-data.js 가 없습니다 — python -m gamepage.build 실행</div>`);
+  if (!(window.crypto && crypto.subtle)) return locked(`<div class="empty">이 환경에서는 암호를 풀 수 없습니다. https 주소 또는 로컬 파일로 열어야 합니다.</div>`);
+  const m = /(?:^#|[#&])k=([^&]+)/.exec(location.hash); let saved = null, data = null, pass = null;
+  try { saved = localStorage.getItem(PWKEY); } catch (e) {}
+  for (const p of [m && m[1], saved]) { if (!p || data) continue;
+    try { pass = p === saved ? p : decodeURIComponent(p); data = await decryptData(enc, pass); } catch (e) { data = null; } }
+  if (!data) return showUnlock(enc, null);
+  try { localStorage.setItem(PWKEY, pass); } catch (e) {}
+  boot(data);
+})();
+})();
+</script>
+</body>
+</html>

@@ -124,6 +124,7 @@ a.t:hover{transform:translateY(-2px);border-color:var(--line)}
 
 <script src="boards.js"></script>
 <script src="launch-keys.js"></script>
+<script src="game-keys.js"></script>
 <script src="experiment-keys.js"></script>
 <script src="summary-data.js"></script>
 <script src="summary-data.enc.js"></script>
@@ -198,7 +199,7 @@ function render(S) {
   const uaKeys = live.filter(k => G[k].ua), genKeys = live.filter(k => G[k].general);
   const any = (G[uaKeys[0]] || G[genKeys[0]] || {}), last = (any.ua || any.general || {}).last;
   $('when').textContent = `${last || ''} (UTC) 기준 · 갱신 ${S.generated_at || ''}`;
-  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
+  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.game ? '게임 화면 ' + B.game : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
   const icons = ks => ks.map(k => GX.GAMES[k] ? `<img src="${GX.GAMES[k].icon}" alt="" title="${esc(GX.GAMES[k].name)}">` : '').join('');
   const C = k => (GX.GAMES[k] || {}).color || 'var(--accent)';
   const I = k => (GX.GAMES[k] || {}).icon || '';
@@ -254,6 +255,10 @@ function render(S) {
     const open = oldOpen();
     out += `<section class="grp old"><h2><button class="gx-oldtog" type="button" aria-expanded="${open}">마케팅 종료 ${olds.length} <span class="gx-arrow" aria-hidden="true">${open ? '←' : '→'}</span></button><small>${OLD_NOTE}</small></h2><div class="bento oldbody"${open ? '' : ' hidden'}>${h}</div></section>`;
   }
+  // 게임 화면(2026-12-26) — D14 보고서가 나왔고 마케팅이 살아 있는 게임마다 한 장(gamepage.build 의 game-keys.js). 없으면 묶음도 없다
+  const pages = window.GAME_KEYS || [];
+  if (pages.length) out += grp('게임 화면', 'D14 보고서가 나왔고 마케팅이 살아 있는 게임 — 미래 · 게임 지표 · 매출 비중을 한 장에',
+    `<div class="boards">${pages.map(k => `<a class="t board" href="game.html?game=${encodeURIComponent(k)}${hash}" style="--bc:${C(k)}"><div class="who"><img src="${I(k)}" alt=""><b>${esc((GX.GAMES[k] || {}).name || k)}</b></div><span class="go">→</span></a>`).join('')}</div>`);
   // 보드 바로가기 여섯(일반·UA·KPI·ROAS 예측·마케팅 보고서 2026-11-19·A/B 테스트 2026-11-24) — 자기 묶음에서 한 줄(.boards: 넓으면 다섯 장, 좁으면 줄바꿈)
   out += grp('보드', '', `<div class="boards"><a class="t board" href="general.html${hash}" style="--bc:#6f93ff"><div class="k">GAME METRICS</div><div class="name">일반 지표 보드</div><div class="icons">${icons(genKeys)}</div><span class="go">→</span></a>`
     + `<a class="t board" href="ua.html${hash}" style="--bc:#ff6fb5"><div class="k">MARKETING · UA</div><div class="name">UA · 마케팅 보드</div><div class="icons">${icons(uaKeys)}</div><span class="go">→</span></a>`
@@ -300,7 +305,7 @@ function render(S) {
 
 // 잠금 — 숫자가 없을 때도 보드 바로가기는 보인다
 function locked(enc, err) {
-  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
+  $('gen').textContent = [B.general ? '일반 ' + B.general : '', B.ua ? 'UA ' + B.ua : '', B.kpi ? 'KPI ' + B.kpi : '', B.payback ? 'ROAS 예측 ' + B.payback : '', B.launch ? '마케팅 보고서 ' + B.launch : '', B.game ? '게임 화면 ' + B.game : '', B.experiment ? 'A/B 테스트 ' + B.experiment : '', B.ua3 ? 'GRP3 UA ' + B.ua3 : ''].filter(Boolean).join(' · ');
   $('bento').innerHTML = `<div class="bento"><div class="t lockt"><b>GRP1 대시보드</b><div class="s" style="margin-top:6px;font-size:13px;${err ? 'color:var(--crit)' : ''}">${err || '요약 숫자는 암호화되어 있습니다. 비밀번호를 입력하면 이 브라우저 안에서만 풉니다.'}</div>
     ${enc ? `<form id="pwform"><input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password"><button type="submit">열기</button></form>` : ''}</div>
     <div class="boards"><a class="t board" href="general.html${hash}" style="--bc:#6f93ff"><div class="k">GAME METRICS</div><div class="name">일반 지표 보드</div><span class="go">→</span></a>
