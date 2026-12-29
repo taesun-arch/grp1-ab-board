@@ -15,7 +15,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
 button,select{font:inherit;color:inherit} button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.num{font-variant-numeric:tabular-nums} .mono{font-family:var(--mono)} .muted{color:var(--ink-3)} .small{font-size:12px}
+.num{font-variant-numeric:tabular-nums} .mono{font-family:var(--mono)} .muted{color:var(--ink-3)} .small{font-size:12px} .md{font-weight:400}
 .iconbtn{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:5px 10px;color:var(--ink-2);font-size:12px}
 .iconbtn:hover{color:var(--ink);border-color:var(--ink-3)}
 /* 본문 폭 상한(공용 --maxw) — 넓은 모니터에서 카드가 듬성듬성 퍼지던 것을 막는다(2026-10-27 팀장님: 빈 공간·구분 문제). 히어로 글자와 왼쪽 끝을 맞춘다 */
@@ -210,7 +210,7 @@ svg[data-ch]{cursor:crosshair}
   <section id="sec-progress"><h2>진행·난이도 <span class="muted">클리어 = af_level_achieved · 실패 = level_fail</span><span class="seg" id="lvseg"></span><span class="chip" id="lvcustom" style="margin-left:6px;padding:2px 6px"><span class="lbl">직접</span><input type="number" id="lvmin" min="1" placeholder="from" style="width:64px;background:var(--chip);border:1px solid transparent;border-radius:5px;padding:2px 6px;font-size:12px;font-family:var(--mono);color:var(--ink)"> <span class="lbl">~</span> <input type="number" id="lvmax" min="1" placeholder="to" style="width:64px;background:var(--chip);border:1px solid transparent;border-radius:5px;padding:2px 6px;font-size:12px;font-family:var(--mono);color:var(--ink)"></span></h2><div class="lvbasis" id="lvbasis"></div><div class="pair"><div class="tiles" id="ptiles"></div><div class="grid wide" id="progress"></div></div>
     <h3 class="subh">도달률 <span class="muted">◉ 설치 후 k일 이내 첫 클리어 ≥ N 인 유저 / 코호트 — 레벨 구간 선택과 무관</span><span id="funnelwin" class="tools"></span></h3>
     <div class="pair"><div class="tiles" id="ftiles"></div><div class="grid wide" id="funnel"></div></div>
-    <h3 class="subh">플레이 강도 <span class="muted">◉ 설치 후 n일째 접속한 유저 1명당 레벨 클리어 — 세션·플레이 시간이 없어 클리어 수를 플레이량 대리로 쓴다</span></h3>
+    <h3 class="subh">플레이 강도 <span class="muted">◉ 설치 후 n일째 접속한 유저 1명당 레벨 클리어 — 세션·플레이 시간이 없어 클리어 수를 플레이량 대리로 쓴다</span><span id="playrg" class="tools"></span></h3>
     <div class="pair"><div class="tiles" id="pltiles"></div><div class="grid wide" id="play"></div></div>
   </section>
   <section id="sec-playtime"><h2>플레이 시간 <span class="muted">판 끝 이벤트 play_sec · af_login app_sec_total · level_start</span></h2>
@@ -516,9 +516,15 @@ const cohReady = (R)=>!!(R.rows||[]).length && ('iap' in R.rows[0]);
 const cohEmptyMsg = (R)=>(R.rows||[]).length ? '산출이 옛 형식 — 다음 갱신(python -m general.build) 뒤 표시' : '설치 당일 af_login 을 보낸 코호트가 아직 없음';
 const cohPick = (rows)=>rows.filter(r=>(coh.os==='all'||r.os===coh.os)&&(!rng.from||r.d>=rng.from)&&(!rng.to||r.d<=rng.to));
 const cohRows = (J)=>cohPick((J.retention||{}).rows||[]);
-// 국가 묶음(2026-12-29) — 산출 retention.rows_rg = (설치일, OS, 묶음)마다 n·ret 만. 코호트 리텐션(타일·커브·표)만 따른다. 필드가 없는 옛 산출이면 칩을 숨기고 전체로 본다
+// 국가 묶음(2026-12-29) — 산출 retention.rows_rg = (설치일, OS, 묶음)마다 n·ret · clr·clh·mx·mxh. 코호트 리텐션과 플레이 강도가 같은 칩을 따른다(다른 카드는 그대로).
+// 필드가 없는 옛 산출이면 칩을 숨기고 전체로 본다 — 플레이 강도 칸(clear_buckets)은 리텐션보다 늦게 생겨 따로 본다
 const RG = [['US','US'],['JP','JP'],['T1','Tier 1'],['ETC','나머지']], rgName = (k)=>(RG.find(x=>x[0]===k)||[k,'전체'])[1];
 const cohRg = (J)=>(J.retention||{}).rows_rg ? coh.rg : 'all';
+const hasRgPlay = (R)=>!!(R.rows_rg && R.clear_buckets), cohRgPlay = (J)=>hasRgPlay(J.retention||{}) ? coh.rg : 'all';
+const rgChips = (R, rg)=>`<span class="muted small" title="Tier 1 = ${esc((R.tier1||[]).join('·'))} · 나머지 = 그 밖의 국가 전부 · 코호트 리텐션과 플레이 강도에 같이 적용된다">국가</span><span class="seg" style="margin-left:0">${
+  [['all','전체'],...RG].map(([k,nm])=>`<button type="button" data-coh-rg="${k}" aria-pressed="${k===rg}">${nm}</button>`).join('')}</span>`;
+const rgSubs = (rows)=>RG.map(([k,nm])=>({label:nm, rows:rows.filter(r=>r.rg===k)}));                         // 표 맨 위 묶음 합계 네 줄
+const cohScope = (rg)=>cohOsLabel() + (rg==='all' ? '' : ' · '+rgName(rg));
 // 설치 코호트 레벨 분해 — 산출 progression.cohort_plays {설치일: {경과일: {레벨키: 평탄 6칸}}} · cohort_reach {…: [+i, +a, −i, −a]}(metrics._cohort_level).
 // 재집계 전 산출이면 없다 → 기준 줄을 숨기고 지금 화면 그대로(실패율 = 활동일, 퍼널 = reach_new_by_day).
 const hasCohLv = (J)=>!!(J.progression && J.progression.cohort_plays && J.progression.cohort_reach);
@@ -588,14 +594,17 @@ function cohAggDay(rows, k, end, numAt, denAt){ let num=0, den=0; for(const c of
 function cohAggWin(rows, K, end, numAt, denAt, MAXD){ let num=0, den=0; for(const c of rows){ if(!end) continue; const m=Math.min(daysBetween(c.d,end), MAXD); if(m<0) continue; if(K!=='all'&&m<K) continue; const kmax=K==='all'?m:K; for(let j=0;j<=kmax;j++){ num+=numAt(c,j); den+=denAt(c,j); } } return {num, den, v: den?num/den:null}; }
 const cohTile = (label, sub, X, fmtv, meta, im)=>`<div class="tile"><div class="k">${label} <span class="muted">${sub}</span></div><div class="v2"><span class="v num">${X.v==null?'–':fmtv(X.v)}</span><span class="d num">${X.den?meta(X):(im||'미성숙 — 성숙한 코호트 없음')}</span></div></div>`;
 /* 코호트 라인 차트 카드 — 모드 curve(x = o.xs 전체) | date(선택한 x 의 설치일별).
-   o = {title, sub, xs:[{key,label}], agg(rows,key)->{num,den,v}, yfmt, pct, curveLabel, tip(X)->string, dateTitle(x)->string, extraTools} */
+   o = {title, sub, xs:[{key,label}], agg(rows,key)->{num,den,v}, yfmt, pct, curveLabel, tip(X)->string, dateTitle(x)->string, extraTools,
+        med(rows,key)->값 — 있으면 '평균'·'중앙값' 두 선 · vfmt = 마우스오버 값 서식(없으면 yfmt)} */
 function cohChartCard(kind, rows, o){
   const cs = coh.chart[kind]; const dates=[...new Set(rows.map(r=>r.d))].sort();
   let pts, title;
-  if(cs.mode==='curve'){ pts = o.xs.map(x=>[x.label, o.agg(rows,x.key)]).filter(q=>q[1].v!=null); title = o.title; }
-  else { const x = o.xs.find(x=>String(x.key)===String(cs.k))||o.xs[0]; pts = dates.map(d=>[d.slice(5), o.agg(rows.filter(r=>r.d===d), x.key)]).filter(q=>q[1].v!=null); title = o.dateTitle ? o.dateTitle(x) : `설치일별 ${x.label} ${o.title}`; }
+  if(cs.mode==='curve'){ pts = o.xs.map(x=>[x.label, o.agg(rows,x.key), rows, x.key]).filter(q=>q[1].v!=null); title = o.title; }
+  else { const x = o.xs.find(x=>String(x.key)===String(cs.k))||o.xs[0]; pts = dates.map(d=>{ const sub = rows.filter(r=>r.d===d); return [d.slice(5), o.agg(sub, x.key), sub, x.key]; }).filter(q=>q[1].v!=null); title = o.dateTitle ? o.dateTitle(x) : `설치일별 ${x.label} ${o.title}`; }
   const ymax = o.pct ? Math.min(1, Math.max(0.05, ...pts.map(q=>q[1].v))*1.15) : undefined;
-  const chart = pts.length ? lineChart([{name:o.title, color:o.color||'var(--c1)', points:pts.map(q=>[q[0],q[1].v])}], {labels:pts.map(q=>q[0]), ymax, yfmt:o.yfmt, tips:pts.map(q=>o.tip?o.tip(q[1]):'')})
+  const series = [{name:o.med?'평균':o.title, color:o.color||'var(--c1)', points:pts.map(q=>[q[0],q[1].v])}];
+  if(o.med) series.push({name:'중앙값', color:'var(--c3)', points:pts.map(q=>[q[0], o.med(q[2],q[3])])});
+  const chart = pts.length ? lineChart(series, {labels:pts.map(q=>q[0]), ymax, yfmt:o.yfmt, vfmt:o.vfmt, tips:pts.map(q=>o.tip?o.tip(q[1]):'')})
                            : empty(cs.mode==='curve' ? '성숙한 코호트 없음' : '성숙한 설치일이 아직 없음');
   const tools = `<span class="tools">${o.extraTools||''}<span class="seg"><button type="button" data-coh-mode="${kind}" data-v="curve" aria-pressed="${cs.mode==='curve'}">${o.curveLabel||'Dn 커브'}</button><button type="button" data-coh-mode="${kind}" data-v="date" aria-pressed="${cs.mode==='date'}">설치일별</button></span>${cs.mode==='date'?`<select data-coh-k="${kind}" aria-label="x 선택">${o.xs.map(x=>`<option value="${x.key}" ${String(x.key)===String(cs.k)?'selected':''}>${x.label}</option>`).join('')}</select>`:''}</span>`;
   return card(`${COH}${title} <span class="muted">${o.sub}${cs.mode==='date'?' · 미성숙 날짜는 그리지 않음':''}</span>${tools}`, chart);
@@ -609,7 +618,7 @@ function cohTableCard(o){
   const perDate=dates.map(d=>{ const sub=o.rows.filter(r=>r.d===d); return {d, n:sub.reduce((a,r)=>a+r.n,0), X:compute(sub)}; });
   const subs=(o.subs||[]).map(s=>({label:s.label, n:s.rows.reduce((a,r)=>a+r.n,0), X:compute(s.rows)}));      // Totals 아래 묶음 합계 줄(국가 묶음)
   // o.med(subRows, key) 가 있으면 셀 집계 객체에 med 를 붙인다 — 중앙값처럼 합산이 안 되는 값(분포에서 보간)
-  if(o.med){ totals.forEach((X,i)=>X.med=o.med(o.rows, o.cols[i].key));
+  if(o.med){ totals.forEach((X,i)=>X.med=o.med(o.rows, o.cols[i].key)); subs.forEach((s,j)=>s.X.forEach((X,i)=>X.med=o.med(o.subs[j].rows, o.cols[i].key)));
              perDate.forEach(r=>r.X.forEach((X,i)=>X.med=o.med(o.rows.filter(x=>x.d===r.d), o.cols[i].key))); }
   let vmax=0; totals.forEach(X=>{ if(X.v!=null) vmax=Math.max(vmax,X.v); }); [...subs,...perDate].forEach(r=>r.X.forEach(X=>{ if(X.v!=null) vmax=Math.max(vmax,X.v); }));
   const shade=(v)=> v==null||!vmax ? '' : `background:rgba(var(--heat-rgb),${Math.max(0.04, Math.min(0.55, v/vmax*0.55)).toFixed(3)})`;
@@ -1046,7 +1055,7 @@ function render(){
     + '<li>코호트 카드 도구: 차트의 "Dn 커브 | 설치일별" 은 x 축을 경과일에서 설치일로 바꾸고, 표의 "핵심 열 | 전체" 는 모든 코호트 표에 같이 적용된다. 창(설치 후 k일까지) 은 도달률·결제·광고에 각각 있다.</li>'
     + (hasCohLv(J) ? `<li>진행·난이도 ◉ 설치 코호트 기준 = 기간에 설치한 신규 코호트(설치 당일 af_login)의 기록만 센다. 코호트 범위 Dn = 설치 당일~설치 후 n일(설치일 + n 이 데이터 마지막 날을 넘는 설치일은 뺀다) · '기간 마지막 날까지' = 기간 끝 날까지(${isFinite(cohCap(J)) ? `설치 후 최대 ${cohCap(J)}일, ` : ''}설치일마다 관찰 길이가 다르다). 도달 퍼널·레벨 이탈률은 늘 이 범위, 실패율은 '실패율 기준' 으로 활동일과 바꿔 본다. 레벨 이탈률(N) = (N 앞 레벨까지 깬 유저 − N 까지 깬 유저) ÷ N 앞 레벨까지 깬 유저 — 아직 그 레벨을 하는 중인 유저도 이탈로 센다.</li>` : '')
     + (hasAdFmt(J) ? '<li>광고 종류 = MAX 광고 단위 ID → 리워드·전면·배너(KPI 탭과 같은 매핑) · 매핑에 없는 단위 = 기타. 노출/유저-일·시청 유저 비율의 분모는 광고 리포트가 온 날까지의 DAU(af_login) 합이다(광고는 하루 늦게 온다). af_login 이 활동 유저의 80% 미만인 날(계측 롤아웃)은 이 두 비율에서 뺀다.</li>' : '')
-    + ((J.retention||{}).rows_rg ? `<li>코호트 리텐션의 국가 묶음 = US · JP · Tier 1(${esc((J.retention.tier1||[]).join('·'))}) · 나머지(그 밖의 국가 전부). 국가 = 그 유저가 처음 관측된 국가. 하루는 모든 국가가 UTC 기준이라 현지 하루와 어긋난다 — 저녁에 설치한 미국 유저의 이튿날 낮 접속은 D1 에 안 잡히는 식이라, 국가 사이 몇 %p 차이는 이 표만으로 단정하지 않는다.</li>` : '')
+    + ((J.retention||{}).rows_rg ? `<li>코호트 리텐션${hasRgPlay(J.retention)?'·플레이 강도':''}의 국가 묶음 = US · JP · Tier 1(${esc((J.retention.tier1||[]).join('·'))}) · 나머지(그 밖의 국가 전부). 국가 = 그 유저가 처음 관측된 국가. 하루는 모든 국가가 UTC 기준이라 현지 하루와 어긋난다 — 저녁에 설치한 미국 유저의 이튿날 낮 접속은 D1 에 안 잡히는 식이라, 국가 사이 몇 %p 차이는 이 표만으로 단정하지 않는다.</li>` : '')
     + '<li>상단 OS 칩은 이 보드의 모든 카드에 적용된다. 전체 = iOS + Android 이며, 마일스톤 도달 일수(중앙값)만 합칠 수 없어 OS 별로 따로 계산한 값을 쓴다.</li>'
     + (J.meta.exclude_banner ? `<li>이번 산출에서 제외한 배너 노출: ${fmt.n(J.meta.excluded_banner_imps)}</li>` : '') + `<li>유저 ${fmt.n(J.meta.users)} · KR 제외 ${fmt.n(J.meta.excluded_kr_users)}${J.meta.instrumented_only?` · 비계측(구버전) 제외 ${fmt.n(J.meta.excluded_not_instrumented_users)}`:''}${J.meta.reinstall_merged!=null?` · 재설치로 합친 ID ${fmt.n(J.meta.reinstall_merged)}`:''} · 시작일 ${esc(J.meta.start||'-')}</li>`;
   const ec = J.meta.event_counts||{}; const has = (n)=>(ec[n]||0)>0;
@@ -1067,7 +1076,7 @@ function render(){
 //    브라우저 기본 툴팁(<title>)은 겹쳐 뜨므로 쓰지 않는다. 모달은 최상위 층이라 상자도 모달 안으로 옮겨 띄운다.
 const hov = {svg:null, i:-1}; let lastPt = null;
 function chartTipHtml(c, i){
-  const o = c.opts, val = (v)=>o.yfmt?o.yfmt(v):fmt.n(v);
+  const o = c.opts, vf = o.vfmt||o.yfmt, val = (v)=>vf?vf(v):fmt.n(v);      // vfmt = 마우스오버 값만 축보다 자세히
   if(c.kind==='bar'){ const it = c.items[i]; return `<div class="chth">${esc(it.title||it.label+': '+val(it.value))}</div>`; }
   const rows = c.series.map(s=>{ const p = s.points[i]; return `<div class="chtr"><i style="background:${s.color}"></i><span>${esc(s.name)}</span> <b>${p&&p[1]!=null?val(p[1]):'–'}</b></div>`; }).join(' ');
   return `<div class="chth">${esc(o.labels[i])}</div> ${rows}${o.tips&&o.tips[i]?` <div class="chts">${esc(o.tips[i])}</div>`:''}`;
@@ -1122,7 +1131,8 @@ function modalFilterText(sc){
   const days = allDays(D.games[game]);
   const allTime = sc.querySelector('h3 .all');      // ◌ 표시 카드는 기간 칩과 무관
   const parts = [cohOsLabel(), rangeOn() && !allTime ? `${rng.from||days[0]} ~ ${rng.to||days[days.length-1]}` : '전체 기간'];
-  if(mod.host==='ret' && cohRg(D.games[game])!=='all') parts.push(rgName(coh.rg));                             // 국가 묶음은 코호트 리텐션 카드만
+  const rg = mod.host==='ret' ? cohRg(D.games[game]) : mod.host==='play' ? cohRgPlay(D.games[game]) : 'all';     // 국가 묶음은 코호트 리텐션·플레이 강도 카드만
+  if(rg!=='all') parts.push(rgName(rg));
   if(mod.host==='progress' && sc.querySelector('h3').textContent.includes(lvLabel())) parts.push(lvLabel());   // 레벨 구간을 따르는 카드만
   return parts.map(esc).join(' · ');
 }
@@ -1214,9 +1224,8 @@ function renderRetention(J, has){
   const R = J.retention||{}; const MAXD = R.max_day||28; const KEYS = (R.key_days||[1,3,7,14,28]).filter(k=>k<=MAXD); const end = R.last_date;
   if(!has('af_login') || !(R.rows||[]).length){ $('rtiles').innerHTML=''; $('retrg').innerHTML=''; $('ret').innerHTML=card('코호트 리텐션', empty('설치 당일 af_login 을 보낸 코호트가 아직 없음')); return; }
   const rg = cohRg(J), byRg = cohPick(R.rows_rg||[]), rows = rg==='all' ? cohRows(J) : byRg.filter(r=>r.rg===rg);
-  $('retrg').innerHTML = !R.rows_rg ? '' : `<span class="muted small" title="Tier 1 = ${esc((R.tier1||[]).join('·'))} · 나머지 = 그 밖의 국가 전부 · 이 줄 아래 리텐션 타일·커브·표에만 적용된다">국가</span><span class="seg" style="margin-left:0">${
-    [['all','전체'],...RG].map(([k,nm])=>`<button type="button" data-coh-rg="${k}" aria-pressed="${k===rg}">${nm}</button>`).join('')}</span>`;
-  const scope = cohOsLabel() + (rg==='all' ? '' : ' · '+rgName(rg));
+  $('retrg').innerHTML = R.rows_rg ? rgChips(R, rg) : '';
+  const scope = cohScope(rg);
   const agg = (sub,k)=>cohAggDay(sub, k, end, (c,k)=>arrAt(c.ret,k-1), (c)=>c.n);
   $('rtiles').innerHTML = KEYS.map(k=>cohTile(`리텐션 D${k}`, `설치 +${k}일 접속`, agg(rows,k), fmt.p, X=>`${fmt.n(X.num)} / ${fmt.n(X.den)}`, `미성숙 — 설치+${k} ≤ ${(end||'').slice(5)} 인 코호트 없음`)).join('');
   const ks=[]; for(let k=1;k<=MAXD;k++) ks.push(k);
@@ -1224,7 +1233,7 @@ function renderRetention(J, has){
   out.push(cohChartCard('ret', rows, {title:'리텐션 커브', sub:`${scope} · 각 Dn 은 그날까지 성숙한 코호트만(분모가 Dn 마다 다름) · 코호트 ${fmt.n(rows.reduce((a,r)=>a+r.n,0))}명`,
     xs:ks.map(k=>({key:k,label:'D'+k})), agg, pct:true, yfmt:(v)=>fmt.p(v), tip:(X)=>`${fmt.n(X.num)}/${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 리텐션`}));
   out.push(cohTableCard({title:'설치일별 코호트 리텐션', sub:`${scope} · Dn = 설치+n일 af_login 유저 / 코호트`, rows,
-    subs: rg==='all' && R.rows_rg ? RG.map(([k,nm])=>({label:nm, rows:byRg.filter(r=>r.rg===k)})) : null,
+    subs: rg==='all' && R.rows_rg ? rgSubs(byRg) : null,
     cols:(coh.cols==='key'?KEYS:ks).map(k=>({key:k,label:'D'+k})), agg, fmt:fmt.p, colsToggle:`D1~D${MAXD}`,
     tip:(X,col,ctx)=>`${ctx} · ${col.label} · 잔존 ${fmt.n(X.num)} / 분모 ${fmt.n(X.den)}`,
     foot:[`— : 미성숙(설치+n > ${end})`, '음영 = 값 크기(표 안 최대값 대비)', '툴팁에 잔존/분모']}));
@@ -1504,18 +1513,39 @@ function renderFunnel(J){
   $('funnel').innerHTML = out.join('');
 }
 // ── 플레이 강도 — 설치 후 k일째 접속 유저 1명당 레벨 클리어 수 ──
+// 표 칸의 '평균 / 중앙값' — 중앙값도 평균과 같은 글자색으로(회색은 짙은 칸 위에서 안 읽힌다)
+const avgMed = (a, m)=>`${a} <span class="muted">/</span> <span class="md">${m}</span>`;
+// 하루 클리어 수 분포(h = {칸 하한: 유저}, E = retention.clear_buckets)의 중앙값 — 한 판짜리 칸(0~40)은 정확하고, 넓은 칸은 칸 안 균등으로 보간한다
+function medClears(h, E){
+  let T=0; for(const b in h) T+=h[b];
+  if(!T) return null;
+  const at = (r)=>{ let acc=0;                      // r 번째(1부터) 유저의 값
+    for(let i=0;i<E.length;i++){ const c=h[E[i]]||0; if(!c) continue;
+      if(acc+c>=r){ const hi = i+1<E.length ? E[i+1]-1 : E[i]; return E[i] + (hi-E[i])*((r-acc-0.5)/c); }
+      acc+=c; }
+    return E[E.length-1]; };
+  return (at(Math.floor((T+1)/2)) + at(Math.ceil((T+1)/2)))/2;
+}
 function renderPlay(J){
-  const R = J.retention||{}; const MAXD = R.max_day||28; const rows = cohRows(J); const end = R.last_date;
-  if(!cohReady(R)){ $('pltiles').innerHTML=''; $('play').innerHTML=card('플레이 강도', empty(cohEmptyMsg(R))); return; }
+  const R = J.retention||{}; const MAXD = R.max_day||28; const end = R.last_date;
+  if(!cohReady(R)){ $('pltiles').innerHTML=''; $('playrg').innerHTML=''; $('play').innerHTML=card('플레이 강도', empty(cohEmptyMsg(R))); return; }
+  // 묶음 행의 합 = 전체 행이라(산출 테스트가 지킨다) 전체일 때도 묶음 행을 쓴다 — 중앙값용 분포(clh)가 묶음 행에만 있다
+  const RGP = hasRgPlay(R), rg = cohRgPlay(J), byRg = RGP ? cohPick(R.rows_rg) : [], rows = !RGP ? cohRows(J) : rg==='all' ? byRg : byRg.filter(r=>r.rg===rg);
+  const subs = RGP && rg==='all' ? rgSubs(byRg) : null, scope = cohScope(rg);
+  $('playrg').innerHTML = RGP ? rgChips(R, rg) : '';
   const agg = (sub,k)=>cohAggDay(sub, k, end, (c,k)=>arrAt(c.clr,k), activeAt);
-  $('pltiles').innerHTML = [0,1,3,7].map(k=>cohTile(`D${k} 클리어/활성유저`, `설치 후 ${k}일째 접속 유저 1명당`, agg(rows,k), v=>v.toFixed(1), X=>`클리어 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`)).join('');
+  const histAt = (sub,k,f)=>{ const h={}; for(const c of sub){ if(!matureBy(c,end,k)) continue; const src=(c[f]||{})[k]||{}; for(const b in src) h[b]=(h[b]||0)+src[b]; } return h; };
+  const med = RGP ? (sub,k)=>medClears(histAt(sub,k,'clh'), R.clear_buckets) : null;
+  const mfmt = (m)=>m==null ? '–' : Number.isInteger(m) ? String(m) : m.toFixed(1);
+  $('pltiles').innerHTML = [0,1,3,7].map(k=>cohTile(`D${k} 클리어/활성유저`, `설치 후 ${k}일째 접속 유저 1명당`, agg(rows,k), v=>v.toFixed(1), X=>`${med?`중앙값 ${mfmt(med(rows,k))} · `:''}클리어 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`)).join('');
   const ks=[]; for(let k=0;k<=MAXD;k++) ks.push(k); const xs = ks.map(k=>({key:k,label:'D'+k}));
   const out=[];
-  out.push(cohChartCard('play', rows, {title:'클리어/활성유저', sub:`그날 접속한 유저 1명당 레벨 클리어 수 · ${cohOsLabel()}`, xs, agg, yfmt:(v)=>v.toFixed(0), tip:(X)=>`클리어 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 클리어/활성유저`}));
-  out.push(cohTableCard({title:'설치일별 클리어/활성유저', sub:`Dn = 설치 후 n일째 · 클리어 수 / 그날 활성 유저 · ${cohOsLabel()}`, rows,
-    cols:(coh.cols==='key'?[0,1,3,7,14,28].filter(k=>k<=MAXD):ks).map(k=>({key:k,label:'D'+k})), agg, fmt:v=>v.toFixed(1), colsToggle:`D0~D${MAXD}`,
+  out.push(cohChartCard('play', rows, {title:'클리어/활성유저', sub:`그날 접속한 유저 1명당 레벨 클리어 수 · ${scope}`, xs, agg, med, yfmt:(v)=>v.toFixed(0), vfmt:(v)=>v.toFixed(1), tip:(X)=>`클리어 ${fmt.n(X.num)} / 활성 ${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 클리어/활성유저`}));
+  out.push(cohTableCard({title:'설치일별 클리어/활성유저', sub:`Dn = 설치 후 n일째 · 클리어 수 / 그날 활성 유저${med?' · <b>평균 / 중앙값</b>':''} · ${scope}`, rows, subs, med,
+    cols:(coh.cols==='key'?[0,1,3,7,14,28].filter(k=>k<=MAXD):ks).map(k=>({key:k,label:'D'+k})), agg, colsToggle:`D0~D${MAXD}`,
+    fmt: med ? (v,X)=>avgMed(v.toFixed(1), mfmt(X.med)) : (v)=>v.toFixed(1),
     tip:(X,col,ctx)=>`${ctx} · ${col.label} · 클리어 ${fmt.n(X.num)} / 활성 유저 ${fmt.n(X.den)}`,
-    foot:[`— : 미성숙(설치+n > ${end})`, '세션·플레이 시간 로그가 없어 클리어 수를 플레이량 대리 지표로 쓴다']}));
+    foot:[`— : 미성숙(설치+n > ${end})`, '세션·플레이 시간 로그가 없어 클리어 수를 플레이량 대리 지표로 쓴다', med?'평균은 많이 하는 소수가 끌어올린다 · 중앙값은 그날 접속만 하고 안 깬 유저도 0판으로 센다(40판까지 정확, 그 위는 칸 안 균등 근사)':'']}));
   // 달성 레벨 — 분모 토글. 두 정의는 다른 질문에 답한다(2026-09-19 팀장님 결정):
   //   활성 유저(기본) = 설치+k일에 **접속한** 유저의 그 시점 최고 레벨. 분자·분모가 같은 사람이라 "남은 사람 진도" 를 본다. 중앙값도 같이 낸다.
   //   코호트 전원     = 설치+0..k일 누적 클리어 ÷ 코호트 n(이탈자 포함). 리텐션까지 반영된 "설치자 전체 성과".
@@ -1537,17 +1567,17 @@ function renderPlay(J){
     }
     return EDGES[EDGES.length-1];
   }
-  const medAt = (sub,k)=>{ const h={}; for(const c of sub){ if(!matureBy(c,end,k)) continue; const src=(c.mxh||{})[k]; for(const b in (src||{})) h[b]=(h[b]||0)+src[b]; } return qFromHist(h, 0.5); };
+  const medAt = (sub,k)=>qFromHist(histAt(sub,k,'mxh'), 0.5);
   const denSeg = `<span class="seg"><button type="button" data-coh-lvden="act" aria-pressed="${ACT}">활성 유저</button><button type="button" data-coh-lvden="n" aria-pressed="${!ACT}">코호트 전원</button></span>`;
   out.push(cohChartCard('lvavg', rows, {title:'달성 레벨 커브', xs:ks.map(k=>({key:k,label:'D'+k})), agg:aggLv, extraTools:denSeg,
-    sub: ACT ? `그날 접속한 유저의 평균 최고 레벨 · ${cohOsLabel()}` : `설치+0~n일 누적 클리어 ÷ 코호트(이탈자 포함) · ${cohOsLabel()}`,
+    sub: ACT ? `그날 접속한 유저의 평균 최고 레벨 · ${scope}` : `설치+0~n일 누적 클리어 ÷ 코호트(이탈자 포함) · ${scope}`,
     yfmt:(v)=>v.toFixed(0), tip:(X)=>ACT?`활성 ${fmt.n(X.den)}명`:`클리어 ${fmt.n(X.num)} / 코호트 ${fmt.n(X.den)}`,
     dateTitle:(x)=>`설치일별 ${x.label} 달성 레벨`}));
-  out.push(cohTableCard({title:'설치일별 달성 레벨', rows, agg:aggLv, colsToggle:`D0~D${MAXD}`,
-    sub: ACT ? `Dn = 설치+n일에 접속한 유저의 최고 레벨 · <b>평균 / 중앙값</b> · ${cohOsLabel()}`
-             : `Dn = 설치+0~n일 누적 클리어 ÷ 코호트(이탈자 포함) · ${cohOsLabel()}`,
+  out.push(cohTableCard({title:'설치일별 달성 레벨', rows, subs, agg:aggLv, colsToggle:`D0~D${MAXD}`,
+    sub: ACT ? `Dn = 설치+n일에 접속한 유저의 최고 레벨 · <b>평균 / 중앙값</b> · ${scope}`
+             : `Dn = 설치+0~n일 누적 클리어 ÷ 코호트(이탈자 포함) · ${scope}`,
     cols: (coh.cols==='key'?DAYS:ks).map(k=>({key:k,label:'D'+k})),
-    fmt: ACT ? (v,X)=>{ const m = X.med; return `${v.toFixed(0)} <span class="muted">/ ${m==null?'–':m.toFixed(0)}</span>`; } : (v)=>v.toFixed(1),
+    fmt: ACT ? (v,X)=>{ const m = X.med; return avgMed(v.toFixed(0), m==null?'–':m.toFixed(0)); } : (v)=>v.toFixed(1),
     tip:(X,col,ctx)=>ACT?`${ctx} · ${col.label} · 활성 ${fmt.n(X.den)}명 · 평균 ${X.v.toFixed(1)}`:`${ctx} · ${col.label} · 누적 클리어 ${fmt.n(X.num)} / 코호트 ${fmt.n(X.den)}`,
     med: ACT ? medAt : null, tools: denSeg,
     foot: ACT ? [`— : 미성숙(설치+n > ${end})`, '레벨 = max(af_login 스냅샷, 그날까지 최고 클리어) — 현재 레벨·히트맵과 같은 정의',
