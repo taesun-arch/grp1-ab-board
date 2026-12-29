@@ -104,6 +104,10 @@ h3.subh::before{content:"";align-self:center;width:4px;height:15px;border-radius
 .tile .v2{display:flex;gap:14px;align-items:baseline} .tile .v2 .d{font-size:11.5px;color:var(--ink-3)}
 table.ret th{position:sticky;top:0;background:var(--card)} table.ret td.cell{text-align:right;font-variant-numeric:tabular-nums}
 table.ret td.im{color:var(--ink-3)} table.ret tr.total td{font-weight:600;border-bottom:2px solid var(--line)} table.ret tr.sub td{color:var(--ink-2)} table.ret tr.sub.last td{border-bottom:2px solid var(--line)} table.ret td.n{color:var(--ink-2)}
+/* 묶어 보기(코호트 리텐션 날짜별·국가별 보기) — 묶는 줄(grp) 아래에 딸린 줄(kid)을 들여 쓴다. 국가별 보기는 딸린 설치일이 길어 국가 줄을 머리글 밑에 붙여 둔다 */
+table.nest tr.grp td{font-weight:600;border-top:1px solid var(--line)} table.nest tr.kid td{color:var(--ink-2)} table.nest tr.kid td.im{color:var(--ink-3)} table.nest tr.kid td:first-child{padding-left:24px}
+table.nest-rg{--rh:28px} .mbody table.nest-rg{--rh:34px} table.nest-rg thead th{height:var(--rh);box-sizing:border-box;padding-top:0;padding-bottom:0;z-index:2}
+table.nest-rg tr.grp td{position:sticky;top:calc(var(--rh) - 1px);z-index:1;background-color:var(--card)}
 /* 레벨별 실패율 표 — 머리글이 정렬 버튼 · 시도 적은 행은 흐리게 · 넓은 구간은 쪽 이동 */
 .lvf th button{border:0;background:transparent;padding:0;font:inherit;color:inherit} .lvf th[aria-sort] button{color:var(--ink);font-weight:600} .lvf tr.lown td{opacity:.5} .lvf td.lowc{opacity:.5}
 .lvf tbody tr[data-lvt]{cursor:pointer} .lvf tbody tr[data-lvt]:hover td{background:var(--chip)} .lvf tbody tr.sel td{background:var(--chip);box-shadow:inset 0 -1px 0 var(--accent)}   /* 행 = 레벨 추이 선택 */
@@ -112,7 +116,7 @@ table.ret td.im{color:var(--ink-3)} table.ret tr.total td{font-weight:600;border
 .tools{display:inline-flex;gap:8px;align-items:center;margin-left:auto} .tools select{background:var(--chip);border:1px solid var(--line);border-radius:5px;padding:2px 6px;font-size:12px;color:var(--ink)}
 /* 헤더의 도구 버튼은 float 이라, 헤더가 플로트를 품지 않으면 뒤따르는 표(.tscroll = BFC)가 그 폭을 피해 줄어든다
    — 버튼 아래가 통째로 비어 보였다(2026-09-20). flow-root 로 헤더가 플로트를 품게 해 표가 카드 폭을 다 쓴다. */
-.card h3{display:flow-root} .card h3 .tools{float:right}
+.card h3{display:flow-root} .card h3 .tools{float:right} .card h3 .tools:has(> .seg + .seg){display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 0;white-space:nowrap}
 .lvbasis{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:-4px 0 12px;font-size:12.5px} .lvbasis:empty{display:none}
 .lvbasis .lbl{font-size:12px;color:var(--ink-3);margin-left:10px} .lvbasis .lbl:first-child{margin-left:0} .lvbasis .seg{margin-left:4px}
 .lvbasis .seg button:disabled{opacity:.4;cursor:default} .lvbasis label{display:inline-flex;align-items:center;gap:4px;margin-left:10px;color:var(--ink-2)}
@@ -477,7 +481,7 @@ function binLabel(g, W, fold){
   return `${g}–${Math.min(g+W-1, fold-1)}`;
 }
 // ── 코호트 축(설치일 × Dn) 카드 공용 — 리텐션·누적 ARPU·결제 분해·도달률·플레이 강도·광고 코호트. A/B 보드 agg/aggDay/aggWin 과 같은 규칙(군만 없음). 저장 안 함 ──
-const coh = {os:'all', rg:'all', cols:'key', rev:'total', lvden:'act', win:{funnel:1, pay:1, ads:'all'},
+const coh = {os:'all', rg:'all', rgv:'date', cols:'key', rev:'total', lvden:'act', win:{funnel:1, pay:1, ads:'all'},
              chart:{ret:{mode:'curve',k:1}, arpu:{mode:'curve',k:1}, funnel:{mode:'curve',k:30}, play:{mode:'curve',k:1}, lvavg:{mode:'curve',k:1}, pay:{mode:'curve',k:1}, ads:{mode:'curve',k:0}, arpdau:{mode:'curve',k:0},
                     pt:{mode:'curve',k:0}, ptcum:{mode:'curve',k:1}, fg:{mode:'curve',k:1}, fgd:{mode:'curve',k:0}}};
 // 테스트·공유용 초기 상태: ?os=ios&cols=all&rev=iap&win.pay=7&mode.ret=date&k.ret=3
@@ -485,6 +489,7 @@ const coh = {os:'all', rg:'all', cols:'key', rev:'total', lvden:'act', win:{funn
   for(const [k,v] of q){
     if(k==='os' && ['all','ios','aos'].includes(v)) coh.os = v;
     else if(k==='rg' && ['all','US','JP','T1','ETC'].includes(v)) coh.rg = v;
+    else if(k==='rgv' && ['date','rg'].includes(v)) coh.rgv = v;
     else if(k==='cols' && ['key','all'].includes(v)) coh.cols = v;
     else if(k==='rev' && ['total','iap'].includes(v)) coh.rev = v;
     else if(k==='lvden' && ['act','n'].includes(v)) coh.lvden = v;
@@ -524,6 +529,9 @@ const hasRgPlay = (R)=>!!(R.rows_rg && R.clear_buckets), cohRgPlay = (J)=>hasRgP
 const rgChips = (R, rg)=>`<span class="muted small" title="Tier 1 = ${esc((R.tier1||[]).join('·'))} · 나머지 = 그 밖의 국가 전부 · 코호트 리텐션과 플레이 강도에 같이 적용된다">국가</span><span class="seg" style="margin-left:0">${
   [['all','전체'],...RG].map(([k,nm])=>`<button type="button" data-coh-rg="${k}" aria-pressed="${k===rg}">${nm}</button>`).join('')}</span>`;
 const rgSubs = (rows)=>RG.map(([k,nm])=>({label:nm, rows:rows.filter(r=>r.rg===k)}));                         // 표 맨 위 묶음 합계 네 줄
+// 코호트 리텐션 표의 보기 전환(2026-12-29) — 날짜별 = 설치일 아래에 국가, 국가별 = 국가 아래에 설치일. 국가를 하나 골라 두면 묶을 것이 없어 꺼 둔다
+const rgViewSeg = (rg)=>`<span class="seg"${rg==='all'?'':' title="국가를 하나 골라 두면 그 국가의 설치일만 나온다 — 국가를 전체로 되돌리면 전환할 수 있다"'}>${
+  [['date','날짜별 보기'],['rg','국가별 보기']].map(([k,nm])=>`<button type="button" data-coh-rgv="${k}" aria-pressed="${coh.rgv===k}"${rg==='all'?'':' disabled'}>${nm}</button>`).join('')}</span>`;
 const cohScope = (rg)=>cohOsLabel() + (rg==='all' ? '' : ' · '+rgName(rg));
 // 설치 코호트 레벨 분해 — 산출 progression.cohort_plays {설치일: {경과일: {레벨키: 평탄 6칸}}} · cohort_reach {…: [+i, +a, −i, −a]}(metrics._cohort_level).
 // 재집계 전 산출이면 없다 → 기준 줄을 숨기고 지금 화면 그대로(실패율 = 활동일, 퍼널 = reach_new_by_day).
@@ -613,35 +621,39 @@ function cohChartCard(kind, rows, o){
    o = {title, sub, rows, cols:[{key,label}], agg(subRows,key), fmt, tip(X,col,ctx)->string, foot:[..], colsToggle:'D1~D28'(있으면 핵심|전체 토글)} */
 function cohTableCard(o){
   const dates=[...new Set(o.rows.map(r=>r.d))].sort();
-  const compute=(sub)=>o.cols.map(col=>o.agg(sub,col.key));
-  const totals=compute(o.rows); const nAll=o.rows.reduce((a,r)=>a+r.n,0);
-  const perDate=dates.map(d=>{ const sub=o.rows.filter(r=>r.d===d); return {d, n:sub.reduce((a,r)=>a+r.n,0), X:compute(sub)}; });
-  const subs=(o.subs||[]).map(s=>({label:s.label, n:s.rows.reduce((a,r)=>a+r.n,0), X:compute(s.rows)}));      // Totals 아래 묶음 합계 줄(국가 묶음)
   // o.med(subRows, key) 가 있으면 셀 집계 객체에 med 를 붙인다 — 중앙값처럼 합산이 안 되는 값(분포에서 보간)
-  if(o.med){ totals.forEach((X,i)=>X.med=o.med(o.rows, o.cols[i].key)); subs.forEach((s,j)=>s.X.forEach((X,i)=>X.med=o.med(o.subs[j].rows, o.cols[i].key)));
-             perDate.forEach(r=>r.X.forEach((X,i)=>X.med=o.med(o.rows.filter(x=>x.d===r.d), o.cols[i].key))); }
-  let vmax=0; totals.forEach(X=>{ if(X.v!=null) vmax=Math.max(vmax,X.v); }); [...subs,...perDate].forEach(r=>r.X.forEach(X=>{ if(X.v!=null) vmax=Math.max(vmax,X.v); }));
-  const shade=(v)=> v==null||!vmax ? '' : `background:rgba(var(--heat-rgb),${Math.max(0.04, Math.min(0.55, v/vmax*0.55)).toFixed(3)})`;
+  const compute=(sub)=>o.cols.map(col=>{ const X=o.agg(sub,col.key); if(o.med) X.med=o.med(sub,col.key); return X; });
+  const line=(label,rows,ctx=label)=>({label, ctx, n:rows.reduce((a,r)=>a+r.n,0), X:compute(rows)});
+  const total=line('Totals', o.rows), perDate=dates.map(d=>line(d, o.rows.filter(r=>r.d===d)));
+  const subs=(o.subs||[]).map(s=>line(s.label, s.rows));                                  // Totals 아래 묶음 합계 줄(국가 묶음)
+  // 음영 기준 = 합계·설치일·묶음 합계 줄의 최대값. 설치일 × 국가 칸은 넣지 않는다 — 한두 명짜리 100% 가 기준을 끌어올려 나머지 칸이 다 흐려진다
+  let vmax=0; [total,...subs,...perDate].forEach(r=>r.X.forEach(X=>{ if(X.v!=null) vmax=Math.max(vmax,X.v); }));
+  const heat=(v)=>`rgba(var(--heat-rgb),${Math.max(0.04, Math.min(0.55, v/vmax*0.55)).toFixed(3)})`;
+  const shade=(v)=> v==null||!vmax ? '' : `background-image:linear-gradient(${heat(v)},${heat(v)})`;     // 바탕색 위에 겹친다 — 붙어 있는 국가 줄 밑으로 지나가는 줄이 비치지 않게
   const cell=(X,col,ctx)=> X.v==null ? `<td class="cell im" title="${esc(ctx)} · ${esc(col.label)} · 미성숙 — 성숙한 코호트 없음">—</td>`
                                      // fmt 가 두 번째 인자를 **선언한 경우에만** 집계 객체를 넘긴다 — fmt.p(v, 자릿수) 처럼 두 번째 인자의 뜻이 다른 포맷터를 깨뜨리지 않게
     : `<td class="cell" style="${shade(X.v)}" title="${esc(o.tip(X,col,ctx))}">${o.fmt.length>1?o.fmt(X.v,X):o.fmt(X.v)}</td>`;
   const colTools = (o.colsToggle || o.tools) ? `<span class="tools">${o.tools||''}${o.colsToggle?`<span class="seg"><button type="button" data-coh-cols="key" aria-pressed="${coh.cols==='key'}">핵심 열</button><button type="button" data-coh-cols="all" aria-pressed="${coh.cols==='all'}">${o.colsToggle}</button></span>`:''}</span>` : '';
-  const thead=`<tr><th>설치일</th><th>코호트</th>${o.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr>`;
-  const trow=`<tr class="total"><td>Totals</td><td class="n num">${fmt.n(nAll)}</td>${totals.map((X,i)=>cell(X,o.cols[i],'Totals')).join('')}</tr>`
-    + subs.map((s,j)=>`<tr class="sub${j===subs.length-1?' last':''}"><td>${esc(s.label)}</td><td class="n num">${fmt.n(s.n)}</td>${s.X.map((X,i)=>cell(X,o.cols[i],s.label)).join('')}</tr>`).join('');
-  const body=perDate.map(r=>`<tr><td>${esc(r.d)}</td><td class="n num">${fmt.n(r.n)}</td>${r.X.map((X,i)=>cell(X,o.cols[i],r.d)).join('')}</tr>`).join('');
+  const thead=`<tr><th>${o.nest ? (o.nest==='rg'?'국가 · 설치일':'설치일 · 국가') : '설치일'}</th><th>코호트</th>${o.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr>`;
+  const tr=(r,cls='')=>`<tr${cls?` class="${cls}"`:''}><td>${esc(r.label)}</td><td class="n num">${fmt.n(r.n)}</td>${r.X.map((X,i)=>cell(X,o.cols[i],r.ctx)).join('')}</tr>`;
+  // o.nest = 'date'(설치일 줄 아래에 o.subs 묶음) | 'rg'(묶음 줄 아래에 설치일) — 유저가 없는 칸은 줄을 내지 않는다
+  const kid=(s,d,label)=>{ const rows=s.rows.filter(r=>r.d===d); return rows.length ? tr(line(label, rows, `${d} · ${s.label}`), 'kid') : ''; };
+  const trow=tr(total,'total') + (o.nest==='rg' ? '' : subs.map((s,j)=>tr(s, `${o.nest?'kid ':''}sub${j===subs.length-1?' last':''}`)).join(''));
+  const body = o.nest==='rg' ? subs.map((r,j)=>r.n ? tr(r,'grp') + dates.map(d=>kid(o.subs[j], d, d)).join('') : '').join('')
+             : perDate.map(r=>tr(r, o.nest?'grp':'') + (o.nest ? o.subs.map(s=>kid(s, r.label, s.label)).join('') : '')).join('');
   const foot=(o.foot||[]).filter(Boolean).map(esc).join(' · ');
   return card(`${COH}${o.title} <span class="muted">${o.sub}</span>${colTools}`,
-    dates.length ? `<div class="tscroll" style="max-height:480px"><table class="ret"><thead>${thead}</thead><tbody>${trow}${body}</tbody></table></div><div class="small muted" style="margin-top:6px">${foot}</div>`
+    dates.length ? `<div class="tscroll" style="max-height:480px"><table class="ret${o.nest?` nest nest-${o.nest}`:''}"><thead>${thead}</thead><tbody>${trow}${body}</tbody></table></div><div class="small muted" style="margin-top:6px">${foot}</div>`
                  : empty('선택한 범위에 코호트가 없습니다.'), 'spanrest');
 }
 // 코호트 카드 도구 — innerHTML 로 다시 그려도 살아남게 document 위임
 document.addEventListener('click', (e)=>{
-  const b = e.target.closest('button[data-coh-mode],button[data-coh-cols],button[data-coh-os],button[data-coh-rg],button[data-coh-rev],button[data-coh-lvden]'); if(!b || b.disabled) return;
+  const b = e.target.closest('button[data-coh-mode],button[data-coh-cols],button[data-coh-os],button[data-coh-rg],button[data-coh-rgv],button[data-coh-rev],button[data-coh-lvden]'); if(!b || b.disabled) return;
   if(b.dataset.cohMode) coh.chart[b.dataset.cohMode].mode = b.dataset.v;
   else if(b.dataset.cohCols) coh.cols = b.dataset.cohCols;
   else if(b.dataset.cohOs) coh.os = b.dataset.cohOs;
   else if(b.dataset.cohRg) coh.rg = b.dataset.cohRg;
+  else if(b.dataset.cohRgv) coh.rgv = b.dataset.cohRgv;
   else if(b.dataset.cohRev) coh.rev = b.dataset.cohRev;
   else if(b.dataset.cohLvden) coh.lvden = b.dataset.cohLvden;
   render();
@@ -1055,7 +1067,7 @@ function render(){
     + '<li>코호트 카드 도구: 차트의 "Dn 커브 | 설치일별" 은 x 축을 경과일에서 설치일로 바꾸고, 표의 "핵심 열 | 전체" 는 모든 코호트 표에 같이 적용된다. 창(설치 후 k일까지) 은 도달률·결제·광고에 각각 있다.</li>'
     + (hasCohLv(J) ? `<li>진행·난이도 ◉ 설치 코호트 기준 = 기간에 설치한 신규 코호트(설치 당일 af_login)의 기록만 센다. 코호트 범위 Dn = 설치 당일~설치 후 n일(설치일 + n 이 데이터 마지막 날을 넘는 설치일은 뺀다) · '기간 마지막 날까지' = 기간 끝 날까지(${isFinite(cohCap(J)) ? `설치 후 최대 ${cohCap(J)}일, ` : ''}설치일마다 관찰 길이가 다르다). 도달 퍼널·레벨 이탈률은 늘 이 범위, 실패율은 '실패율 기준' 으로 활동일과 바꿔 본다. 레벨 이탈률(N) = (N 앞 레벨까지 깬 유저 − N 까지 깬 유저) ÷ N 앞 레벨까지 깬 유저 — 아직 그 레벨을 하는 중인 유저도 이탈로 센다.</li>` : '')
     + (hasAdFmt(J) ? '<li>광고 종류 = MAX 광고 단위 ID → 리워드·전면·배너(KPI 탭과 같은 매핑) · 매핑에 없는 단위 = 기타. 노출/유저-일·시청 유저 비율의 분모는 광고 리포트가 온 날까지의 DAU(af_login) 합이다(광고는 하루 늦게 온다). af_login 이 활동 유저의 80% 미만인 날(계측 롤아웃)은 이 두 비율에서 뺀다.</li>' : '')
-    + ((J.retention||{}).rows_rg ? `<li>코호트 리텐션${hasRgPlay(J.retention)?'·플레이 강도':''}의 국가 묶음 = US · JP · Tier 1(${esc((J.retention.tier1||[]).join('·'))}) · 나머지(그 밖의 국가 전부). 국가 = 그 유저가 처음 관측된 국가. 하루는 모든 국가가 UTC 기준이라 현지 하루와 어긋난다 — 저녁에 설치한 미국 유저의 이튿날 낮 접속은 D1 에 안 잡히는 식이라, 국가 사이 몇 %p 차이는 이 표만으로 단정하지 않는다.</li>` : '')
+    + ((J.retention||{}).rows_rg ? `<li>코호트 리텐션${hasRgPlay(J.retention)?'·플레이 강도':''}의 국가 묶음 = US · JP · Tier 1(${esc((J.retention.tier1||[]).join('·'))}) · 나머지(그 밖의 국가 전부). 코호트 리텐션 표는 '날짜별 보기'(설치일 아래에 국가)와 '국가별 보기'(국가 아래에 설치일)로 바꿔 본다 — 같은 숫자를 줄 순서만 바꾼 것이고, 유저가 없는 칸은 줄을 내지 않는다. 국가 = 그 유저가 처음 관측된 국가. 하루는 모든 국가가 UTC 기준이라 현지 하루와 어긋난다 — 저녁에 설치한 미국 유저의 이튿날 낮 접속은 D1 에 안 잡히는 식이라, 국가 사이 몇 %p 차이는 이 표만으로 단정하지 않는다.</li>` : '')
     + '<li>상단 OS 칩은 이 보드의 모든 카드에 적용된다. 전체 = iOS + Android 이며, 마일스톤 도달 일수(중앙값)만 합칠 수 없어 OS 별로 따로 계산한 값을 쓴다.</li>'
     + (J.meta.exclude_banner ? `<li>이번 산출에서 제외한 배너 노출: ${fmt.n(J.meta.excluded_banner_imps)}</li>` : '') + `<li>유저 ${fmt.n(J.meta.users)} · KR 제외 ${fmt.n(J.meta.excluded_kr_users)}${J.meta.instrumented_only?` · 비계측(구버전) 제외 ${fmt.n(J.meta.excluded_not_instrumented_users)}`:''}${J.meta.reinstall_merged!=null?` · 재설치로 합친 ID ${fmt.n(J.meta.reinstall_merged)}`:''} · 시작일 ${esc(J.meta.start||'-')}</li>`;
   const ec = J.meta.event_counts||{}; const has = (n)=>(ec[n]||0)>0;
@@ -1232,11 +1244,12 @@ function renderRetention(J, has){
   const out=[];
   out.push(cohChartCard('ret', rows, {title:'리텐션 커브', sub:`${scope} · 각 Dn 은 그날까지 성숙한 코호트만(분모가 Dn 마다 다름) · 코호트 ${fmt.n(rows.reduce((a,r)=>a+r.n,0))}명`,
     xs:ks.map(k=>({key:k,label:'D'+k})), agg, pct:true, yfmt:(v)=>fmt.p(v), tip:(X)=>`${fmt.n(X.num)}/${fmt.n(X.den)}`, dateTitle:(x)=>`설치일별 ${x.label} 리텐션`}));
-  out.push(cohTableCard({title:'설치일별 코호트 리텐션', sub:`${scope} · Dn = 설치+n일 af_login 유저 / 코호트`, rows,
-    subs: rg==='all' && R.rows_rg ? rgSubs(byRg) : null,
+  const nest = R.rows_rg && rg==='all' ? coh.rgv : null;                                      // 날짜별 보기(처음) | 국가별 보기 — 표의 줄 순서만 바뀐다
+  out.push(cohTableCard({title: nest==='rg' ? '국가별 코호트 리텐션' : '설치일별 코호트 리텐션', sub:`${scope} · Dn = 설치+n일 af_login 유저 / 코호트`, rows,
+    subs: nest ? rgSubs(byRg) : null, nest, tools: R.rows_rg ? rgViewSeg(rg) : '',
     cols:(coh.cols==='key'?KEYS:ks).map(k=>({key:k,label:'D'+k})), agg, fmt:fmt.p, colsToggle:`D1~D${MAXD}`,
     tip:(X,col,ctx)=>`${ctx} · ${col.label} · 잔존 ${fmt.n(X.num)} / 분모 ${fmt.n(X.den)}`,
-    foot:[`— : 미성숙(설치+n > ${end})`, '음영 = 값 크기(표 안 최대값 대비)', '툴팁에 잔존/분모']}));
+    foot:[`— : 미성숙(설치+n > ${end})`, '음영 = 값 크기(표 안 최대값 대비)', '툴팁에 잔존/분모', nest?'하루 × 국가 칸은 인원이 적어 크게 튄다 — 코호트 수를 같이 볼 것':'']}));
   $('ret').innerHTML = out.join('');
 }
 
