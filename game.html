@@ -400,7 +400,7 @@ function adsets() {
 function geo() {
   const C = G.countries;
   if (!C || !C.rows.length) { $("geo").innerHTML = `<summary>국가별 <small>국가 광고비가 아직 없다</small></summary>`; return; }
-  $("geo").innerHTML = `<summary>국가별 <small>광고비 순 ${C.rows.length}개국${C.rest ? ` · 그 외 ${C.rest}개국은 KPI 보드` : ""} · 광고 유저만</small></summary>
+  $("geo").innerHTML = `<summary>국가별 <small>광고비 순 ${C.rows.length}개국${C.rest ? ` · 그 외 ${C.rest}개국은 KPI 보드` : ""} · ${C.organic ? "ROAS = 오가닉 포함(매출이 난 국가로 나눔) · 설치·잔존 = 광고 유저" : "광고 유저만"}</small></summary>
     <div class="tw"><table><thead><tr><th>국가</th><th class="sep">광고비</th><th>비중</th><th>설치</th><th>CPI</th><th class="sep">D1 잔존</th><th>D7 잔존</th><th class="sep">D1 ROAS</th><th>D7 ROAS</th></tr></thead><tbody>${C.rows.map(r =>
       `<tr><td>${esc(r.cc)}</td><td class="sep">${F.usd(r.cost, 0)}</td><td>${F.p(r.share)}</td><td>${F.n(r.n)}</td><td>${F.usd(r.cpi)}</td>${cell(r.ret1, r.ret1_n, 30, F.p, true)}${cell(r.ret7, r.ret7_n, 30, F.p)}<td class="sep">${F.p(r.roas1)}</td>${cell(r.roas7, r.roas7_n, 30, F.p)}</tr>`).join("")}</tbody></table></div>`;
 }
