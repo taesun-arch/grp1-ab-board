@@ -1,1 +1,1 @@
-window.GAME_KEYS = ["ss","bs","pc"];
+window.GAME_KEYS = ["pc"];
